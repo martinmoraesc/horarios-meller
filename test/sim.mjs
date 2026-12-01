@@ -14,12 +14,12 @@ function run(week, loc, names, order) {
   console.log(week, loc, 'gap h', R.gapHours(g), g.map(x => `${R.DS[x.dow]} ${R.fmt(x.from)}-${R.fmt(x.to)} -${x.missing}`).join(' | '));
   return entries;
 }
-const lb = ['Edu','Emi','Maia','Martu','Agus','Tomi','Gala'];
+const lb = ['Edu','Emi','Maia','Martu','Agus','Tomi','Nic','Giani'];
 run('2026-12-21','LB',lb);
 run('2026-12-21','LB',lb,[...lb].reverse());
 run('2026-12-07','LB',['Edu','Emi','Maia']);
-run('2026-12-14','LB',['Edu','Emi','Maia','Martu','Agus','Tomi','Gala']);
-run('2027-01-04','KUL',['Isa','Meli','Gala']);
+run('2026-12-14','LB',['Edu','Emi','Maia','Martu','Agus','Tomi','Nic','Giani']);
+run('2027-01-04','KUL',['Isa','Meli','Nic']);
 run('2027-01-11','KUL',['Isa','Meli']);
 run('2026-12-21','KUL',['Isa','Meli']);
 run('2026-11-16','LB',['Edu','Emi']);

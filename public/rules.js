@@ -31,13 +31,13 @@ export function dayReq(cfg, loc, iso) {
   const p = periodFor(cfg, loc, iso);
   if (!p) return null;
   const t = dowOf(iso) >= 5 ? p.weekend : p.weekday;
-  if (!t) return { closed: true, mn: new Array(NS).fill(0), ideal: new Array(NS).fill(0), open: 0, close: 0 };
+  if (!t) return { iso, closed: true, mn: new Array(NS).fill(0), ideal: new Array(NS).fill(0), open: 0, close: 0 };
   const mn = new Array(NS).fill(0);
   const ideal = new Array(NS).fill(0);
   for (const [a, b, n] of t.mn) for (let i = Math.round(a * 2); i < Math.round(b * 2); i++) mn[i] = n;
   for (const [a, b, n] of t.ideal || []) for (let i = Math.round(a * 2); i < Math.round(b * 2); i++) ideal[i] = n;
   for (let i = 0; i < NS; i++) ideal[i] = Math.max(ideal[i], mn[i]);
-  return { open: t.open, close: t.close, mn, ideal, note: p.note || '' };
+  return { iso, open: t.open, close: t.close, mn, ideal, note: p.note || '' };
 }
 export const weekReq = (cfg, loc, week) => Array.from({ length: 7 }, (_, d) => dayReq(cfg, loc, addDays(week, d)));
 
@@ -75,11 +75,18 @@ export function gapsOf(cfg, loc, week, entries) {
 export const gapHours = (gaps) => gaps.reduce((a, g) => a + (g.to - g.from) * g.missing, 0);
 
 // Días de la semana en que la persona ya está (o todavía está) en el equipo.
+// extraDates: días sueltos fuera de ese rango (por ejemplo, un fin de semana antes de arrancar fija).
 export function availDays(person, week) {
   return Array.from({ length: 7 }, (_, d) => {
     const iso = addDays(week, d);
+    if (person.extraDates && person.extraDates.includes(iso)) return true;
     return !(person.from && iso < person.from) && !(person.to && iso > person.to);
   });
+}
+// Hasta qué hora puede salir ese día (maxEndOn permite excepciones por fecha).
+export function maxEndOn(person, iso) {
+  if (person.maxEndOn && iso && person.maxEndOn[iso] != null) return person.maxEndOn[iso];
+  return person.maxEnd;
 }
 // Horas que le corresponden esa semana (proporcional si entra o sale a mitad de semana).
 // Semanas sin día libre (temporada alta): la etapa que contiene el domingo trae noDayOff.
@@ -91,6 +98,7 @@ export function noDayOffWeek(cfg, loc, week) {
 // Horas extra por trabajar el día libre: un turno promedio más (queda como descanso a compensar).
 export const restDayHours = (person) => Math.round((person.hours / 6) * 2) / 2;
 export function targetHours(person, week, cfg, loc) {
+  if (person.weekHours && person.weekHours[week] != null) return person.weekHours[week];
   const n = availDays(person, week).filter(Boolean).length;
   if (n >= 7) return person.hours + (noDayOffWeek(cfg, loc, week) ? restDayHours(person) : 0);
   return Math.round((person.hours * n) / 7 * 2) / 2;
@@ -145,7 +153,8 @@ export function personalErrors(cfg, name, entry, prevSunday, week) {
     if (len < R.minShift - 1e-9) errs.push(`${DAYS[d]}: el turno mínimo es de ${fmtH(R.minShift)}.`);
     if (r && r.closed) errs.push(`${DAYS[d]}: el local está cerrado.`);
     else if (r && (s[0] < r.open - 1e-9 || s[1] > r.close + 1e-9)) errs.push(`${DAYS[d]}: el local abre de ${fmt(r.open)} a ${fmt(r.close)}.`);
-    if (person.maxEnd != null && s[1] > person.maxEnd + 1e-9) errs.push(`${DAYS[d]}: tu horario llega hasta las ${fmt(person.maxEnd)}.`);
+    const me = maxEndOn(person, addDays(week, d));
+    if (me != null && s[1] > me + 1e-9) errs.push(`${DAYS[d]}: tu horario llega hasta las ${fmt(me)}.`);
     const prev = d === 0 ? prevSunday : days[d - 1];
     if (prev && 24 - prev[1] + s[0] < R.minRest - 1e-9) errs.push(`${DAYS[d]}: tenés que descansar ${R.minRest} h desde que terminás el día anterior (${fmt(prev[1])}).`);
   });
@@ -163,9 +172,10 @@ export function fmtH(h) {
 export function bestStart(cfg, person, req, have, d, len, prevEnd, nextStart) {
   if (!req || req.closed) return null;
   let best = null, bv = -1;
+  const me = maxEndOn(person, req.iso);
   for (let s = req.open; s + len <= req.close + 1e-9; s += 0.5) {
     const e = s + len;
-    if (person.maxEnd != null && e > person.maxEnd + 1e-9) continue;
+    if (me != null && e > me + 1e-9) continue;
     if (!restOk(cfg.rules, prevEnd, s, e, nextStart)) continue;
     let v = 0;
     for (let i = Math.round(s * 2); i < Math.round(e * 2); i++) v += weight(d, i) * (10 * (have[i] < req.mn[i] ? 1 : 0) + (have[i] < req.ideal[i] ? 1 : 0));

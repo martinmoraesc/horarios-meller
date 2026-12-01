@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { authOf, getCfg, hashPin, safeEq, throttle, clearThrottle, json, body } from '../lib/auth.js';
+import { authOf, getCfg, throttle, clearThrottle, json, body, pinOk } from '../lib/auth.js';
 import { hgetall, hsetJSON, logEvent } from '../lib/db.js';
 import { mondayOf, todayUY, addDays, isMonday } from '../public/rules.js';
 
@@ -41,7 +41,7 @@ export default async function handler(req, res) {
     if (!cfg.people[name]) return json(res, 404, { error: 'Elegí quién sos.' });
     if (me.role === 'team') {
       if ((await throttle('x:' + name)) > 8) return json(res, 429, { error: 'Demasiados intentos. Probá en 15 minutos.' });
-      if (!cfg.pins[name] || !safeEq(hashPin(name, String(b.pin || '')), cfg.pins[name])) return json(res, 403, { error: 'PIN incorrecto.' });
+      if (!pinOk(cfg, name, b.pin || '')) return json(res, 403, { error: 'PIN incorrecto.' });
       await clearThrottle('x:' + name);
     }
     const today = todayUY();

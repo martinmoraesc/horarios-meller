@@ -39,12 +39,14 @@ function modal(html) {
   const f = m.querySelector('input'); if (f) f.focus();
   return m;
 }
-function changeOwnPin() {
-  const m = modal(`<h2>Cambiar mi PIN</h2>
-    <div class="field" style="margin-top:10px"><label for="op">PIN actual</label><input id="op" type="password" inputmode="numeric" maxlength="4" class="pin"></div>
+function changeOwnPin(firstTime) {
+  const m = modal(`<h2>${firstTime ? 'Elegí tu PIN' : 'Cambiar mi PIN'}</h2>
+    ${firstTime ? '<p class="small mut" style="margin-top:4px">Entraste con el PIN inicial 0000. Si querés, elegí uno tuyo de 4 números; si no, podés seguir usando 0000 y cambiarlo cuando quieras con el botón "Cambiar PIN" de arriba.</p>' : ''}
+    <div class="field" style="margin-top:10px"${firstTime ? ' hidden' : ''}><label for="op">PIN actual</label><input id="op" type="password" inputmode="numeric" maxlength="4" class="pin" value="${firstTime ? '0000' : ''}"></div>
     <div class="field"><label for="np">PIN nuevo (4 números)</label><input id="np" type="password" inputmode="numeric" maxlength="4" class="pin"></div>
     <p id="me" class="small" style="color:var(--bad);min-height:20px"></p>
-    <div class="row"><button class="btn pri" id="ok" style="flex:1">Guardar</button><button class="btn" data-close="1">Cancelar</button></div>`);
+    <div class="row"><button class="btn pri" id="ok" style="flex:1">Guardar</button><button class="btn" data-close="1">${firstTime ? 'Ahora no' : 'Cancelar'}</button></div>`);
+  if (firstTime) m.querySelector('#np').focus();
   m.querySelector('#ok').onclick = async () => {
     try { await api('/api/account', { body: { oldPin: m.querySelector('#op').value, newPin: m.querySelector('#np').value } }); m.remove(); toast('PIN cambiado.'); }
     catch (e) { m.querySelector('#me').textContent = e.message; }
@@ -95,7 +97,7 @@ async function loginView() {
   let pick = null, admin = false, team = false;
   const draw = () => {
     app.innerHTML = `
-      <h1>¿Quién sos?</h1><p class="mut" style="margin:6px 0 16px">Elegí tu nombre y poné tu PIN de 4 números.</p>
+      <h1>¿Quién sos?</h1><p class="mut" style="margin:6px 0 16px">Elegí tu nombre y poné tu PIN de 4 números. La primera vez es <b>0000</b>.</p>
       <div class="grid names" role="group" aria-label="Personas">${names.map((n) => `<button data-n="${esc(n)}" aria-pressed="${pick === n}">${esc(n)}</button>`).join('')}</div>
       <div class="card" style="margin-top:14px" ${pick || admin || team ? '' : 'hidden'}>
         ${admin && !adminSet ? '<p class="small" style="margin-bottom:10px"><b>Primera vez:</b> creá tu clave de administrador (mínimo 6 caracteres). La vas a usar para entrar al panel.</p>' : ''}
@@ -104,7 +106,7 @@ async function loginView() {
         ${admin && !adminSet ? '<div class="field"><label for="pin2">Repetí la clave</label><input id="pin2" type="password" autocomplete="new-password"></div>' : ''}
         <p id="err" class="small" style="color:var(--bad);min-height:20px"></p>
         <button class="btn pri" id="go" style="width:100%">${admin && !adminSet ? 'Crear clave y entrar' : 'Entrar'}</button>
-        ${pick && !hasPin[pick] ? '<p class="small mut" style="margin-top:8px">Todavía no tenés PIN: pedíselo a Martín.</p>' : ''}
+        ${pick && !hasPin[pick] ? '<p class="small mut" style="margin-top:8px">Tu PIN es <b>0000</b>. Adentro lo podés cambiar por uno tuyo.</p>' : ''}
       </div>
       <div class="row" style="margin-top:18px"><button class="btn sm" id="tm">Pantalla general del local</button><button class="btn sm" id="adm">${admin ? 'Volver' : 'Soy Martín'}</button></div>`;
     $('#pin') && ($('#pin').focus());
@@ -116,7 +118,8 @@ async function loginView() {
       const r = await api('/api/login', { body: team ? { team: true } : admin ? (adminSet ? { admin: true, pin: $('#pin').value } : { setup: true, pin: $('#pin').value, pin2: $('#pin2').value }) : { name: pick, pin: $('#pin').value } });
       Object.assign(S, { token: r.token, role: r.role, name: r.name });
       try { localStorage.setItem('hm', JSON.stringify({ token: r.token, role: r.role, name: r.name })); } catch {}
-      S.week = null; S.data = null; S.entry = null; S.who = null; render();
+      S.week = null; S.data = null; S.entry = null; S.who = null; await render();
+      if (r.defaultPin) changeOwnPin(true);
     } catch (e) { team = false; if ($('#err')) $('#err').textContent = e.message; else toast(e.message); }
   };
   app.onclick = (ev) => {
@@ -371,7 +374,7 @@ function extraForm() {
     <p class="small mut" style="margin:4px 0 12px">Anotá las horas que trabajaste fuera de tu turno. Martín las revisa y las aprueba.</p>
     <div class="form2">
       ${team ? `<div class="field"><label for="xn">Quién sos</label><select id="xn"><option value="">Elegí</option>${Object.keys(cfg.people).map((n) => `<option>${esc(n)}</option>`).join('')}</select></div>
-      <div class="field"><label for="xp">Tu PIN</label><input id="xp" type="password" inputmode="numeric" maxlength="4" class="pin" autocomplete="off"></div>` : ''}
+      <div class="field"><label for="xp">Tu PIN (0000 si no lo cambiaste)</label><input id="xp" type="password" inputmode="numeric" maxlength="4" class="pin" autocomplete="off"></div>` : ''}
       <div class="field"><label for="xd">Día</label><input id="xd" type="date" min="${minD}" max="${maxD}" value="${S.td.date <= maxD ? S.td.date : maxD}"></div>
       ${locs.length > 1 ? `<div class="field"><label for="xl">Local</label><select id="xl">${locs.map((l) => `<option value="${l}">${esc(cfg.locs[l].name)}</option>`).join('')}</select></div>` : `<input type="hidden" id="xl" value="${locs[0]}">`}
       <div class="field"><label for="xf">Desde</label><select id="xf">${timeOptions(6, 23.5, 18)}</select></div>
@@ -476,7 +479,7 @@ async function adminTeam() {
       <td class="locs">${Object.entries(c.locs).map(([k, v]) => `<label><input type="checkbox" data-f="loc" data-k="${k}" ${p.locs.includes(k) ? 'checked' : ''}>${esc(v.name)}</label>`).join('')}</td>
       <td><input type="date" data-f="from" value="${p.from || ''}"></td>
       <td><input type="number" step="0.5" min="0" max="24" data-f="maxEnd" value="${p.maxEnd ?? ''}" placeholder="—" style="width:80px"></td>
-      <td><button class="btn sm" data-pin="${esc(n)}">${hasPin[n] ? 'Cambiar PIN' : 'Crear PIN'}</button></td>
+      <td>${hasPin[n] ? `<span class="small mut">propio</span> <button class="btn sm" data-reset="${esc(n)}">Volver a 0000</button>` : '<span class="small mut">0000</span>'} <button class="btn sm" data-pin="${esc(n)}">Poner otro</button></td>
       <td><button class="btn sm" data-del="${esc(n)}" aria-label="Quitar ${esc(n)}">Quitar</button></td></tr>`).join('')}
     </tbody></table></div>
     <div class="row" style="margin-top:12px"><input id="newname" type="text" placeholder="Nombre nuevo" style="max-width:220px"><button class="btn" id="addp">Agregar persona</button><button class="btn pri" id="savecfg">Guardar equipo</button></div></div>
@@ -494,7 +497,7 @@ async function adminPeriods() {
 }
 async function adminLog() {
   const { log } = await api('/api/admin?action=log');
-  const label = { draft: 'guardó borrador', confirmed: 'confirmó', locked: 'cerró', pin: 'nuevo PIN', cfg: 'cambió la configuración' };
+  const label = { draft: 'guardó borrador', confirmed: 'confirmó', locked: 'cerró', pin: 'nuevo PIN', 'pin-reset': 'PIN vuelto a 0000', cfg: 'cambió la configuración' };
   return `<div class="card"><h2>Registro</h2><p class="small mut" style="margin:4px 0 10px">Todo lo que se cargó y cuándo (hora de Uruguay).</p>
     <div class="scroll"><table><tbody>${log.map((l) => `<tr><td class="mono small">${new Date(l.at).toLocaleString('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td><td><b>${esc(l.name || '')}</b> ${label[l.type] || esc(l.type)}${l.week ? ` · semana ${esc(l.week.slice(8) + '/' + l.week.slice(5, 7))}` : ''}${l.forced ? ' <span class="pill bad">con faltantes</span>' : ''}${l.by && l.by !== l.name && l.name ? ` <span class="mut small">(por ${esc(l.by)})</span>` : ''}${l.days ? `<br><span class="mono small mut">${l.days.map((s, d) => `${DS[d]} ${s ? rng(s) : '—'}`).join(' · ')}</span>` : ''}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
@@ -530,6 +533,7 @@ async function adminClick(ev) {
       const b = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `horarios-${S.week}.csv`; a.click(); return;
     }
     if (el.dataset.pin) return askStaffPin(el.dataset.pin);
+    if (el.dataset.reset) { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = '¿Seguro?'; return; } await api('/api/admin', { body: { action: 'resetPin', name: el.dataset.reset } }); adminCfgDraft = null; toast(`El PIN de ${el.dataset.reset} volvió a 0000.`); return render(); }
     if (el.id === 'adminpin') return changeAdminPin();
     if (el.dataset.xw) { xWeek = addDays(xWeek, +el.dataset.xw); return render(); }
     if (el.dataset.xs) { await api('/api/extra', { body: { action: 'status', id: el.dataset.id, date: el.dataset.date, status: el.dataset.xs } }); toast(el.dataset.xs === 'aprobada' ? 'Aprobada.' : 'Rechazada.'); return render(); }
@@ -558,7 +562,7 @@ async function render() {
   const who = $('#who');
   who.innerHTML = S.token ? `<span>${esc(S.name)}</span>${S.role === 'staff' ? '<button id="chpin">Cambiar PIN</button>' : ''}<button id="out">Salir</button>` : '';
   if (S.token) $('#out').onclick = logout;
-  if ($('#chpin')) $('#chpin').onclick = changeOwnPin;
+  if ($('#chpin')) $('#chpin').onclick = () => changeOwnPin(false);
   app.onclick = app.onchange = app.onkeydown = null;
   if (!S.token) return loginView();
   try {

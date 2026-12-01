@@ -13,9 +13,13 @@ Web para que el equipo de La Barra y Kul cargue sus horarios semana a semana. El
    - `RESEND_API_KEY`: clave de resend.com (gratis). Con el remitente de prueba solo se puede mandar a tu mail, que es lo que necesitamos.
    - `MAIL_TO`: martinmoraesc@gmail.com
 5. **Redeploy** (Deployments > ... > Redeploy).
-6. Entrá a la web y tocá "Soy Martín": la primera vez te pide crear tu clave de administrador (mínimo 6 caracteres). Hacelo enseguida, antes de pasar el link a nadie. Después, en **Equipo**, creá el PIN de cada uno (lo escribís vos o se genera al azar) y mandáselo por WhatsApp.
+6. Entrá a la web y tocá "Soy Martín": la primera vez te pide crear tu clave de administrador (mínimo 6 caracteres). Hacelo enseguida, antes de pasar el link a nadie.
 
-Todas las claves se manejan desde la web: vos cambiás la tuya en **Equipo → Cambiar mi clave**, y cada persona puede cambiar su PIN con el botón "Cambiar PIN". Si algún día perdés tu clave, podés cargar `ADMIN_PIN` en Vercel (opcional) para entrar y crear otra.
+**PIN del equipo:** todos arrancan con **0000**. La primera vez que entran la web les ofrece elegir uno propio (pueden decir "Ahora no") y después lo cambian cuando quieran con "Cambiar PIN". Desde **Equipo** podés ponerle otro PIN a alguien o volverlo a 0000 si se lo olvida.
+
+Vos cambiás tu clave en **Equipo → Cambiar mi clave**. Si algún día la perdés, podés cargar `ADMIN_PIN` en Vercel (opcional) para entrar y crear otra.
+
+**Excepciones por persona** (se cargan en `lib/defaults.js`, en la persona): `extraDates` (días sueltos antes de entrar fija), `weekHours` (horas de una semana puntual, clave = lunes de esa semana) y `maxEndOn` (hasta qué hora puede salir un día puntual).
 
 ## Cómo funciona
 

@@ -1,4 +1,4 @@
-import { getCfg, hashPin, sign, safeEq, throttle, clearThrottle, json, body, adminHashOf, validAdminPin } from '../lib/auth.js';
+import { getCfg, sign, safeEq, throttle, clearThrottle, json, body, adminHashOf, validAdminPin, pinOk, usesDefaultPin } from '../lib/auth.js';
 import { setJSON, logEvent } from '../lib/db.js';
 
 export default async function handler(req, res) {
@@ -33,10 +33,8 @@ export default async function handler(req, res) {
     const name = String(b.name || '');
     if (!cfg.people[name]) return json(res, 404, { error: 'No encontramos ese nombre.' });
     if ((await throttle(name)) > 8) return json(res, 429, { error: 'Demasiados intentos. Probá en 15 minutos.' });
-    const stored = cfg.pins[name];
-    if (!stored) return json(res, 403, { error: 'Todavía no tenés PIN. Pedíselo a Martín.' });
-    if (!safeEq(hashPin(name, pin), stored)) return json(res, 401, { error: 'PIN incorrecto.' });
+    if (!pinOk(cfg, name, pin)) return json(res, 401, { error: usesDefaultPin(cfg, name) ? 'PIN incorrecto. Si nunca lo cambiaste, es 0000.' : 'PIN incorrecto.' });
     await clearThrottle(name);
-    return json(res, 200, { token: sign({ role: 'staff', name }), role: 'staff', name });
+    return json(res, 200, { token: sign({ role: 'staff', name }), role: 'staff', name, defaultPin: usesDefaultPin(cfg, name) });
   } catch (e) { return json(res, 500, { error: e.message }); }
 }

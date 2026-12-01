@@ -58,6 +58,14 @@ export default async function handler(req, res) {
         await logEvent({ type: 'pin', name: b.name, by: me.name });
         return json(res, 200, { pin });
       }
+      case 'resetPin': {
+        // Vuelve el PIN de la persona a 0000.
+        if (!cfg.people[b.name]) return json(res, 404, { error: 'No existe' });
+        delete cfg.pins[b.name];
+        await setJSON('cfg', cfg);
+        await logEvent({ type: 'pin-reset', name: b.name, by: me.name });
+        return json(res, 200, { ok: true });
+      }
       case 'setStatus': {
         if (!isMonday(b.week) || !['draft', 'confirmed', 'locked'].includes(b.status)) return json(res, 400, { error: 'Datos inválidos' });
         const entries = await hgetall('week:' + b.week);

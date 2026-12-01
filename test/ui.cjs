@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
   await p.goto('http://localhost:3000');
-  await p.click('button[data-n="Emi"]'); await p.fill('#pin', '6142'); await p.click('#go');
+  await p.click('button[data-n="Emi"]'); await p.fill('#pin', '0000'); await p.click('#go'); await p.waitForSelector('.modal'); await p.click('.modal [data-close]'); await p.click('button[data-t=mine]');
   await p.waitForSelector('.weeknav');
   for (let i = 0; i < 5; i++) { await p.click('button[data-go=next]'); await p.waitForTimeout(250); }
   console.log('week', await p.textContent('.weeknav .t'));
