@@ -8,7 +8,7 @@ export function cleanDays(days) {
   return days.map((s) => {
     if (!s) return null;
     if (!Array.isArray(s) || !okTime(s[0]) || !okTime(s[1]) || s[1] <= s[0]) throw new Error('Horario inválido');
-    return [s[0], s[1]];
+    return s[2] != null && okTime(s[2]) && s[2] > s[0] && s[2] < s[1] ? [s[0], s[1], s[2]] : [s[0], s[1]];
   });
 }
 

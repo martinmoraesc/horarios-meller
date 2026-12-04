@@ -20,7 +20,8 @@ export function fmt(h) {
   return (H === 24 ? '00' : String(H)) + ':' + String(m).padStart(2, '0');
 }
 export const rng = (s) => fmt(s[0]) + '–' + fmt(s[1]);
-// Descanso: en los turnos de más de `breakAfter` horas (entrada a salida) hay `breakHours` de descanso que no cuenta como trabajado.
+// Horario cortado: en los turnos de más de `breakAfter` horas (entrada a salida) hay un corte de `breakHours` en el que la persona no está en el local y no cuenta como trabajado.
+// El turno es [entra, sale] o [entra, sale, empiezaElCorte]; si no se eligió, el corte arranca a las 13 (o lo más cerca que entre).
 export const BREAK_AFTER = 6;
 export const BREAK_HOURS = 1;
 export const breakOf = (len, R) => (len > ((R && R.breakAfter) ?? BREAK_AFTER) + 1e-9 ? ((R && R.breakHours) ?? BREAK_HOURS) : 0);
@@ -28,7 +29,31 @@ export const breakOf = (len, R) => (len > ((R && R.breakAfter) ?? BREAK_AFTER) +
 export const netLen = (len, R) => len - breakOf(len, R);
 // Presencia (entrada a salida) que hace falta para trabajar `net` horas.
 export const grossLen = (net, R) => (net <= ((R && R.breakAfter) ?? BREAK_AFTER) + 1e-9 ? net : net + ((R && R.breakHours) ?? BREAK_HOURS));
-// Horas trabajadas de la semana (sin los descansos).
+// Hora en que empieza el corte (o null si el turno no lleva corte).
+export const cutOf = (s, R) => {
+  const b = breakOf(s[1] - s[0], R);
+  if (!b) return null;
+  return s[2] != null ? s[2] : Math.min(Math.max(13, s[0] + 2), s[1] - b - 2);
+};
+// Mejor hora para cortar: donde menos cobertura se pierde (con `have` = el resto del equipo ese día); a igualdad, lo más cerca de las 13.
+export function bestCut(req, have, d, s, R) {
+  const b = breakOf(s[1] - s[0], R);
+  if (!b || !req || req.closed) return null;
+  let best = null, bv = Infinity;
+  for (let c = s[0] + 1; c + b <= s[1] - 1 + 1e-9; c += 0.5) {
+    let v = 0;
+    for (let i = Math.round(c * 2); i < Math.round((c + b) * 2); i++) v += weight(d, i) * (10 * (have[i] < req.mn[i] ? 1 : 0) + (have[i] < req.ideal[i] ? 1 : 0));
+    v += Math.abs(c - 13) * 0.01;
+    if (v < bv - 1e-9) { bv = v; best = c; }
+  }
+  return best;
+}
+// Tramos en los que la persona está en el local: [[desde, hasta], ...].
+export const segs = (s, R) => {
+  const c = cutOf(s, R);
+  return c == null ? [[s[0], s[1]]] : [[s[0], c], [c + breakOf(s[1] - s[0], R), s[1]]];
+};
+// Horas trabajadas de la semana (sin los cortes).
 export const hoursOf = (days, R) => days.reduce((a, d) => a + (d ? netLen(d[1] - d[0], R) : 0), 0);
 
 export function periodFor(cfg, loc, iso) {
@@ -51,13 +76,13 @@ export function dayReq(cfg, loc, iso) {
 export const weekReq = (cfg, loc, week) => Array.from({ length: 7 }, (_, d) => dayReq(cfg, loc, addDays(week, d)));
 
 // Cuántas personas hay en cada media hora del día `dow` en el local `loc`.
-export function haveArr(entries, loc, dow, exclude) {
+export function haveArr(entries, loc, dow, exclude, R) {
   const a = new Array(NS).fill(0);
   for (const [name, e] of Object.entries(entries || {})) {
     if (name === exclude || !e || e.loc !== loc) continue;
     const s = e.days && e.days[dow];
     if (!s) continue;
-    for (let i = Math.round(s[0] * 2); i < Math.round(s[1] * 2) && i < NS; i++) a[i]++;
+    for (const [from, to] of segs(s, R)) for (let i = Math.round(from * 2); i < Math.round(to * 2) && i < NS; i++) a[i]++;
   }
   return a;
 }
@@ -71,7 +96,7 @@ export function gapsOf(cfg, loc, week, entries) {
   const out = [];
   reqs.forEach((r, d) => {
     if (!r || r.closed) return;
-    const have = haveArr(entries, loc, d);
+    const have = haveArr(entries, loc, d, undefined, cfg.rules);
     let cur = null;
     for (let i = 0; i <= NS; i++) {
       const miss = i < NS ? Math.max(0, r.mn[i] - have[i]) : 0;
@@ -156,10 +181,11 @@ export function personalErrors(cfg, name, entry, prevSunday, week) {
     if (!s) return;
     const gross = s[1] - s[0];
     const len = netLen(gross, R);
+    if (s[2] != null && breakOf(gross, R) && (s[2] < s[0] + 1 - 1e-9 || s[2] + breakOf(gross, R) > s[1] - 1 + 1e-9)) errs.push(`${DAYS[d]}: el corte tiene que quedar dentro del turno.`);
     const r = reqs[d];
     if (d >= 5) wk++;
     if (!av[d]) errs.push(`${DAYS[d]}: todavía no estás en el equipo ese día.`);
-    if (len > R.maxDay + 1e-9) errs.push(`${DAYS[d]}: el turno no puede pasar de ${fmtH(R.maxDay)}${breakOf(R.maxDay + 1, R) ? ` (sin contar ${fmtH(breakOf(R.maxDay + 1, R))} de descanso)` : ''}.`);
+    if (len > R.maxDay + 1e-9) errs.push(`${DAYS[d]}: el turno no puede pasar de ${fmtH(R.maxDay)}${breakOf(R.maxDay + 1, R) ? ` (sin contar ${fmtH(breakOf(R.maxDay + 1, R))} de corte)` : ''}.`);
     if (len < R.minShift - 1e-9) errs.push(`${DAYS[d]}: el turno mínimo es de ${fmtH(R.minShift)}.`);
     if (r && r.closed) errs.push(`${DAYS[d]}: el local está cerrado.`);
     else if (r && (s[0] < r.open - 1e-9 || s[1] > r.close + 1e-9)) errs.push(`${DAYS[d]}: el local abre de ${fmt(r.open)} a ${fmt(r.close)}.`);
@@ -188,7 +214,7 @@ export function bestStart(cfg, person, req, have, d, len, prevEnd, nextStart) {
     if (me != null && e > me + 1e-9) continue;
     if (!restOk(cfg.rules, prevEnd, s, e, nextStart)) continue;
     let v = 0;
-    for (let i = Math.round(s * 2); i < Math.round(e * 2); i++) v += weight(d, i) * (10 * (have[i] < req.mn[i] ? 1 : 0) + (have[i] < req.ideal[i] ? 1 : 0));
+    for (const [from, to] of segs([s, e], cfg.rules)) for (let i = Math.round(from * 2); i < Math.round(to * 2); i++) v += weight(d, i) * (10 * (have[i] < req.mn[i] ? 1 : 0) + (have[i] < req.ideal[i] ? 1 : 0));
     if (v > bv + 1e-9) { bv = v; best = s; }
   }
   return best === null ? null : { s: best, v: bv };
@@ -199,7 +225,7 @@ export function autoFill(cfg, name, loc, week, entries, prevSunday, keepDays) {
   const person = cfg.people[name];
   const R = cfg.rules;
   const reqs = weekReq(cfg, loc, week);
-  const have = Array.from({ length: 7 }, (_, d) => haveArr(entries, loc, d, name));
+  const have = Array.from({ length: 7 }, (_, d) => haveArr(entries, loc, d, name, cfg.rules));
   const av = availDays(person, week);
   const Ht = targetHours(person, week, cfg, loc);
   const nav = av.filter(Boolean).length;
@@ -230,7 +256,11 @@ export function autoFill(cfg, name, loc, week, entries, prevSunday, keepDays) {
     const nextStart = d < 6 && days[d + 1] ? days[d + 1][0] : null;
     let b = bestStart(cfg, person, reqs[d], have[d], d, lenOf[d], prevEnd, nextStart);
     if (!b) b = bestStart(cfg, person, reqs[d], have[d], d, lenOf[d], null, null);
-    if (b) days[d] = [b.s, b.s + lenOf[d]];
+    if (b) {
+      const sh = [b.s, b.s + lenOf[d]];
+      const c = bestCut(reqs[d], have[d], d, sh, R);
+      days[d] = c == null ? sh : [...sh, c];
+    }
   };
   for (let pass = 0; pass < 3; pass++) {
     for (const d of chosen) { days[d] = null; place(d); }
@@ -244,7 +274,7 @@ export function hardDeficit(cfg, loc, week, entries) {
   let t = 0;
   reqs.forEach((r, d) => {
     if (!r || r.closed) return;
-    const have = haveArr(entries, loc, d);
+    const have = haveArr(entries, loc, d, undefined, cfg.rules);
     for (let i = 0; i < NS; i++) t += Math.max(0, r.mn[i] - have[i]) * 0.5;
   });
   return t;

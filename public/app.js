@@ -198,7 +198,7 @@ function strip(req, have, d, mine) {
   let cells = '', ax = '';
   for (let i = Math.round(req.open * 2); i < Math.round(req.close * 2); i++) {
     const n = have[i], m = req.mn[i];
-    const inMine = mine && i >= Math.round(mine[0] * 2) && i < Math.round(mine[1] * 2);
+    const inMine = mine && R.segs(mine, S.data.cfg.rules).some(([a, b]) => i >= Math.round(a * 2) && i < Math.round(b * 2));
     const cls = n < m ? 'lo' : n >= req.ideal[i] && req.ideal[i] > m ? 'hi' : n >= m + 2 ? 'hi' : '';
     cells += `<b class="${cls} ${inMine ? 'me' : ''}" title="${fmt(i / 2)}: hay ${n}, mínimo ${m}">${n}</b>`;
   }
@@ -215,7 +215,7 @@ function dayCard(d, reqs, cfg, person) {
   const req = reqs[d];
   const s = S.entry.days[d];
   const av = R.availDays(person, S.week)[d];
-  const have = R.haveArr(entriesWithMine(), S.entry.loc, d);
+  const have = R.haveArr(entriesWithMine(), S.entry.loc, d, undefined, S.data.cfg.rules);
   const we = d >= 5;
   let gap = '';
   if (req && !req.closed) {
@@ -232,7 +232,8 @@ function dayCard(d, reqs, cfg, person) {
     ${s && req && !req.closed ? `<div class="times">
       <label>Entra<select data-a="in">${timeOptions(req.open, req.close - 0.5, s[0])}</select></label>
       <label>Sale<select data-a="out">${timeOptions(s[0] + 0.5, req.close, s[1])}</select></label>
-      <div class="h">${fmtH(R.netLen(s[1] - s[0], S.data.cfg.rules))}${R.breakOf(s[1] - s[0], S.data.cfg.rules) ? `<small> · ${fmtH(s[1] - s[0])} con ${fmtH(R.breakOf(s[1] - s[0], S.data.cfg.rules))} de descanso</small>` : ''}</div></div>` : ''}`}
+      ${R.breakOf(s[1] - s[0], S.data.cfg.rules) ? `<label>Corte de ${fmtH(R.breakOf(s[1] - s[0], S.data.cfg.rules))}<select data-a="cut">${timeOptions(s[0] + 1, s[1] - R.breakOf(s[1] - s[0], S.data.cfg.rules) - 1, R.cutOf(s, S.data.cfg.rules))}</select></label>` : ''}
+      <div class="h">${fmtH(R.netLen(s[1] - s[0], S.data.cfg.rules))}${R.breakOf(s[1] - s[0], S.data.cfg.rules) ? `<small> · ${fmtH(s[1] - s[0])} con corte de ${fmt(R.cutOf(s, S.data.cfg.rules))} a ${fmt(R.cutOf(s, S.data.cfg.rules) + R.breakOf(s[1] - s[0], S.data.cfg.rules))}</small>` : ''}</div></div>` : ''}`}
     ${strip(req, have, d, s)}
     ${gap}
     ${fixable ? `<div class="row" style="margin-top:8px"><button class="btn sm" data-a="fill">${s ? 'Mover a donde más falta' : 'Cubrir lo que falta'}</button></div>` : ''}
@@ -283,8 +284,10 @@ function teamView(cfg, loc) {
     <div class="scroll"><table><thead><tr><th>Quién</th>${DS.map((d) => `<th>${d}</th>`).join('')}</tr></thead><tbody>
     ${names.map((n) => { const e = all[n]; return `<tr><td><b>${esc(n)}</b><br>${!e || !e.days.some(Boolean) ? '<span class="pill">sin cargar</span>' : e.status === 'confirmed' ? '<span class="pill ok">confirmó</span>' : '<span class="pill warn">borrador</span>'}</td>${(e && e.loc === loc ? e.days : new Array(7).fill(null)).map((s) => `<td>${s ? `<span class="chip">${rng(s)}</span>` : '<span class="chip off">libre</span>'}</td>`).join('')}</tr>`; }).join('')}
     </tbody></table></div></div>
-    ${[0, 1, 2, 3, 4, 5, 6].map((d) => `<section class="card day ${d >= 5 ? 'we' : ''}"><h3><span>${DAYS[d]} ${+addDays(S.week, d).slice(8)}</span></h3>${strip(reqs[d], R.haveArr(all, loc, d), d, null)}</section>`).join('')}`;
+    ${[0, 1, 2, 3, 4, 5, 6].map((d) => `<section class="card day ${d >= 5 ? 'we' : ''}"><h3><span>${DAYS[d]} ${+addDays(S.week, d).slice(8)}</span></h3>${strip(reqs[d], R.haveArr(all, loc, d, undefined, S.data.cfg.rules), d, null)}</section>`).join('')}`;
 }
+// Agrega el corte donde menos cobertura se pierde.
+function withCut(d, s, have) { const cfg = S.data.cfg; const c = R.bestCut(R.weekReq(cfg, S.entry.loc, S.week)[d], have, d, s, cfg.rules); return c == null ? s : [s[0], s[1], c]; }
 function setShift(d, s) { S.entry.days[d] = s; touch(); renderEditor(); }
 function defaultLen(person) { const cfg = S.data.cfg, loc = S.entry && S.entry.loc, nodo = R.noDayOffWeek(cfg, loc, S.week); return Math.min(R.splitHours(R.targetHours(person, S.week, cfg, loc) || 7, nodo ? 7 : R.workDaysFor(person.hours, cfg.rules))[0] || 7, cfg.rules.maxDay); }
 
@@ -300,18 +303,18 @@ function editorClick(ev) {
   else if (a === 'on') {
     const r = reqs[d]; if (!r || r.closed) return toast('Ese día el local está cerrado.');
     const len = Math.min(R.grossLen(defaultLen(person), cfg.rules), r.close - r.open);
-    const have = R.haveArr(entriesWithMine(), S.entry.loc, d, n);
+    const have = R.haveArr(entriesWithMine(), S.entry.loc, d, n, S.data.cfg.rules);
     const b = R.bestStart(cfg, person, r, have, d, len, d === 0 ? (prevSunday() || [0, 0])[1] || null : S.entry.days[d - 1]?.[1] ?? null, S.entry.days[d + 1]?.[0] ?? null) || { s: r.open };
-    setShift(d, [b.s, b.s + len]);
+    setShift(d, withCut(d, [b.s, b.s + len], have));
   } else if (a === 'fill') {
     const r = reqs[d]; if (!r || r.closed) return;
     const cur = S.entry.days[d];
     const len = cur ? cur[1] - cur[0] : Math.min(R.grossLen(defaultLen(person), cfg.rules), r.close - r.open);
-    const have = R.haveArr(entriesWithMine(), S.entry.loc, d, n);
+    const have = R.haveArr(entriesWithMine(), S.entry.loc, d, n, S.data.cfg.rules);
     const pe = d === 0 ? (prevSunday() ? prevSunday()[1] : null) : S.entry.days[d - 1]?.[1] ?? null;
     const b = R.bestStart(cfg, person, r, have, d, len, pe, S.entry.days[d + 1]?.[0] ?? null);
     if (!b) return toast('Con tus reglas de descanso no hay otro horario ese día.');
-    setShift(d, [b.s, b.s + len]);
+    setShift(d, withCut(d, [b.s, b.s + len], have));
   } else if (a === 'suggest') {
     const e0 = { ...S.data.entries }; delete e0[n];
     S.entry.days = R.autoFill(cfg, n, S.entry.loc, S.week, e0, prevSunday());
@@ -326,8 +329,9 @@ function editorChange(ev) {
   const a = el.dataset.a; if (!a) return;
   const d = +el.closest('[data-d]').dataset.d;
   const s = S.entry.days[d]; const v = +el.value;
-  if (a === 'in') { const len = Math.min(s[1] - s[0], 99); const reqs = R.weekReq(S.data.cfg, S.entry.loc, S.week); let e = v + len; if (e > reqs[d].close) e = reqs[d].close; if (e <= v) e = v + 0.5; setShift(d, [v, e]); }
-  if (a === 'out') setShift(d, [s[0], v]);
+  if (a === 'in') { const len = Math.min(s[1] - s[0], 99); const reqs = R.weekReq(S.data.cfg, S.entry.loc, S.week); let e = v + len; if (e > reqs[d].close) e = reqs[d].close; if (e <= v) e = v + 0.5; setShift(d, withCut(d, [v, e], R.haveArr(entriesWithMine(), S.entry.loc, d, myName(), S.data.cfg.rules))); }
+  if (a === 'out') setShift(d, withCut(d, [s[0], v], R.haveArr(entriesWithMine(), S.entry.loc, d, myName(), S.data.cfg.rules)));
+  if (a === 'cut') setShift(d, [s[0], s[1], v]);
 }
 async function nav(dir) {
   if (dir === 'back') { S.who = null; S.entry = null; return render(); }
@@ -353,15 +357,15 @@ function todayLoc(loc) {
   const H0 = Math.min(req && !req.closed ? req.open : 24, ...rows.map((r) => r[1][0]));
   const H1 = Math.max(req && !req.closed ? req.close : 0, ...rows.map((r) => r[1][1]));
   const W = Math.max(1, H1 - H0), pc = (h) => ((h - H0) / W) * 100;
-  const inNow = isToday ? rows.filter(([, s]) => s[0] <= now && now < s[1]).map((r) => r[0]) : [];
+  const inNow = isToday ? rows.filter(([, s]) => R.segs(s, cfg.rules).some(([a, b]) => a <= now && now < b)).map((r) => r[0]) : [];
   const gaps = R.gapsOf(cfg, loc, S.td.week, data.entries).filter((g) => g.dow === dow);
   return `<section class="card"><div class="row sb"><h2>${esc(cfg.locs[loc].name)}</h2><span class="mono small mut">${req && !req.closed ? `abre ${fmt(req.open)} · cierra ${fmt(req.close)}` : 'sin requisitos cargados'}</span></div>
     ${isToday ? `<p style="margin-top:6px">${inNow.length ? `<b>Ahora en el local:</b> ${inNow.map(esc).join(', ')}` : '<span class="mut">Ahora no hay nadie de turno.</span>'}</p>` : ''}
     ${rows.length ? `<div class="tl">${rows.map(([n, s, st]) => {
       const cls = isToday ? (now >= s[1] ? 'done' : now >= s[0] ? 'now' : '') : '';
-      return `<div class="nm">${esc(n)}${st !== 'confirmed' ? '<small>sin confirmar</small>' : ''}</div><div class="track"><div class="sg ${cls}" style="left:${pc(s[0])}%;width:${pc(s[1]) - pc(s[0])}%">${rng(s)}</div>${isToday && now >= H0 && now <= H1 ? `<div class="nowline" style="left:${pc(now)}%"></div>` : ''}</div>`;
+      return `<div class="nm">${esc(n)}${st !== 'confirmed' ? '<small>sin confirmar</small>' : ''}</div><div class="track">${R.segs(s, cfg.rules).map(([a, b], i) => `<div class="sg ${cls}" style="left:${pc(a)}%;width:${pc(b) - pc(a)}%"${i ? ` title="${rng(s)}"` : ''}>${i ? '' : rng(s)}</div>`).join('')}${isToday && now >= H0 && now <= H1 ? `<div class="nowline" style="left:${pc(now)}%"></div>` : ''}</div>`;
     }).join('')}</div>` : '<p class="mut" style="margin-top:8px">Nadie tiene turno cargado este día.</p>'}
-    ${req && !req.closed ? `<div style="margin-top:12px"><p class="small mut">Gente en el local por media hora</p>${strip(req, R.haveArr(data.entries, loc, dow), dow, null)}</div>
+    ${req && !req.closed ? `<div style="margin-top:12px"><p class="small mut">Gente en el local por media hora</p>${strip(req, R.haveArr(data.entries, loc, dow, undefined, cfg.rules), dow, null)}</div>
       ${gaps.length ? `<p class="gaptxt">Falta gente: ${gaps.map((g) => `${fmt(g.from)}–${fmt(g.to)} (${g.missing})`).join(' · ')}</p>` : '<p class="gaptxt ok">Día cubierto.</p>'}` : ''}
   </section>`;
 }
