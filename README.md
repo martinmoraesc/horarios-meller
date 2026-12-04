@@ -29,6 +29,7 @@ Vos cambiás tu clave en **Equipo → Cambiar mi clave**. Si algún día la perd
 
 - Cada persona entra con su nombre y PIN de 4 números, elige día libre, entrada y salida, y ve en cada día cuánta gente falta (rojo) y un botón "Cubrir lo que falta".
 - No puede confirmar si: no llega a sus horas semanales, no tiene día libre, no respeta las 12 h de descanso, sale más tarde de lo permitido o no trabaja ningún fin de semana.
+- Los turnos de más de 6 h (de entrada a salida) incluyen 1 h de descanso que no cuenta como trabajada: 10 a 19 son 8 h trabajadas. Se configura con `breakAfter` y `breakHours` en las reglas.
 - Tampoco puede confirmar si su horario deja sin cubrir más de lo que el resto del equipo puede completar. En ese caso se le propone una combinación sugerida; si no puede cumplirla, "Confirmar igual y avisar a Martín" deja marcada la semana.
 - Todo lo que se guarda queda en el **Registro** del panel (quién, cuándo, qué horario).
 - Mails automáticos: jueves 12:00 (estado de la semana que viene) y domingo 20:00 (cierre de la semana, archivada). Desde el panel también podés pedirte el resumen cuando quieras.

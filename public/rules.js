@@ -20,7 +20,16 @@ export function fmt(h) {
   return (H === 24 ? '00' : String(H)) + ':' + String(m).padStart(2, '0');
 }
 export const rng = (s) => fmt(s[0]) + '–' + fmt(s[1]);
-export const hoursOf = (days) => days.reduce((a, d) => a + (d ? d[1] - d[0] : 0), 0);
+// Descanso: en los turnos de más de `breakAfter` horas (entrada a salida) hay `breakHours` de descanso que no cuenta como trabajado.
+export const BREAK_AFTER = 6;
+export const BREAK_HOURS = 1;
+export const breakOf = (len, R) => (len > ((R && R.breakAfter) ?? BREAK_AFTER) + 1e-9 ? ((R && R.breakHours) ?? BREAK_HOURS) : 0);
+// Horas trabajadas de un turno de `len` horas de presencia (entrada a salida).
+export const netLen = (len, R) => len - breakOf(len, R);
+// Presencia (entrada a salida) que hace falta para trabajar `net` horas.
+export const grossLen = (net, R) => (net <= ((R && R.breakAfter) ?? BREAK_AFTER) + 1e-9 ? net : net + ((R && R.breakHours) ?? BREAK_HOURS));
+// Horas trabajadas de la semana (sin los descansos).
+export const hoursOf = (days, R) => days.reduce((a, d) => a + (d ? netLen(d[1] - d[0], R) : 0), 0);
 
 export function periodFor(cfg, loc, iso) {
   return cfg.periods.find((p) => p.loc === loc && p.from <= iso && iso <= p.to) || null;
@@ -132,7 +141,7 @@ export function personalErrors(cfg, name, entry, prevSunday, week) {
   const errs = [];
   if (!entry || !entry.days) return ['Todavía no cargaste tu semana.'];
   const days = entry.days;
-  const tot = hoursOf(days);
+  const tot = hoursOf(days, R);
   const nodo = noDayOffWeek(cfg, entry.loc, week);
   const H = targetHours(person, week, cfg, entry.loc);
   const av = availDays(person, week);
@@ -145,11 +154,12 @@ export function personalErrors(cfg, name, entry, prevSunday, week) {
   let wk = 0;
   days.forEach((s, d) => {
     if (!s) return;
-    const len = s[1] - s[0];
+    const gross = s[1] - s[0];
+    const len = netLen(gross, R);
     const r = reqs[d];
     if (d >= 5) wk++;
     if (!av[d]) errs.push(`${DAYS[d]}: todavía no estás en el equipo ese día.`);
-    if (len > R.maxDay + 1e-9) errs.push(`${DAYS[d]}: el turno no puede pasar de ${fmtH(R.maxDay)}.`);
+    if (len > R.maxDay + 1e-9) errs.push(`${DAYS[d]}: el turno no puede pasar de ${fmtH(R.maxDay)}${breakOf(R.maxDay + 1, R) ? ` (sin contar ${fmtH(breakOf(R.maxDay + 1, R))} de descanso)` : ''}.`);
     if (len < R.minShift - 1e-9) errs.push(`${DAYS[d]}: el turno mínimo es de ${fmtH(R.minShift)}.`);
     if (r && r.closed) errs.push(`${DAYS[d]}: el local está cerrado.`);
     else if (r && (s[0] < r.open - 1e-9 || s[1] > r.close + 1e-9)) errs.push(`${DAYS[d]}: el local abre de ${fmt(r.open)} a ${fmt(r.close)}.`);
@@ -195,7 +205,7 @@ export function autoFill(cfg, name, loc, week, entries, prevSunday, keepDays) {
   const nav = av.filter(Boolean).length;
   const D = noDayOffWeek(cfg, loc, week) && nav >= 7 ? 7 : Math.min(workDaysFor(person.hours, R), nav >= 7 ? R.maxDays : nav);
   if (Ht <= 0) return new Array(7).fill(null);
-  const lens = splitHours(Ht, D).sort((a, b) => b - a);
+  const lens = splitHours(Ht, D).sort((a, b) => b - a).map((n) => grossLen(n, R));
   const lenMax = lens[0];
   // Valor potencial de cada día con el turno más largo
   const pot = reqs.map((r, d) => {

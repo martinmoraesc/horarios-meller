@@ -232,7 +232,7 @@ function dayCard(d, reqs, cfg, person) {
     ${s && req && !req.closed ? `<div class="times">
       <label>Entra<select data-a="in">${timeOptions(req.open, req.close - 0.5, s[0])}</select></label>
       <label>Sale<select data-a="out">${timeOptions(s[0] + 0.5, req.close, s[1])}</select></label>
-      <div class="h">${fmtH(s[1] - s[0])}</div></div>` : ''}`}
+      <div class="h">${fmtH(R.netLen(s[1] - s[0], S.data.cfg.rules))}${R.breakOf(s[1] - s[0], S.data.cfg.rules) ? `<small> · ${fmtH(s[1] - s[0])} con ${fmtH(R.breakOf(s[1] - s[0], S.data.cfg.rules))} de descanso</small>` : ''}</div></div>` : ''}`}
     ${strip(req, have, d, s)}
     ${gap}
     ${fixable ? `<div class="row" style="margin-top:8px"><button class="btn sm" data-a="fill">${s ? 'Mover a donde más falta' : 'Cubrir lo que falta'}</button></div>` : ''}
@@ -244,7 +244,7 @@ function renderEditor() {
   if (!S.entry) S.entry = currentEntry();
   const e = S.entry;
   const reqs = R.weekReq(cfg, e.loc, S.week);
-  const tot = R.hoursOf(e.days), H = R.targetHours(person, S.week, cfg, e.loc);
+  const tot = R.hoursOf(e.days, cfg.rules), H = R.targetHours(person, S.week, cfg, e.loc);
   const nodo = R.noDayOffWeek(cfg, e.loc, S.week);
   const pct = H ? Math.min(100, (tot / H) * 100) : 0;
   const errs = S.errors.length ? S.errors : R.personalErrors(cfg, n, e, prevSunday(), S.week);
@@ -299,14 +299,14 @@ function editorClick(ev) {
   if (a === 'off') { setShift(d, null); }
   else if (a === 'on') {
     const r = reqs[d]; if (!r || r.closed) return toast('Ese día el local está cerrado.');
-    const len = Math.min(defaultLen(person), r.close - r.open);
+    const len = Math.min(R.grossLen(defaultLen(person), cfg.rules), r.close - r.open);
     const have = R.haveArr(entriesWithMine(), S.entry.loc, d, n);
     const b = R.bestStart(cfg, person, r, have, d, len, d === 0 ? (prevSunday() || [0, 0])[1] || null : S.entry.days[d - 1]?.[1] ?? null, S.entry.days[d + 1]?.[0] ?? null) || { s: r.open };
     setShift(d, [b.s, b.s + len]);
   } else if (a === 'fill') {
     const r = reqs[d]; if (!r || r.closed) return;
     const cur = S.entry.days[d];
-    const len = cur ? cur[1] - cur[0] : Math.min(defaultLen(person), r.close - r.open);
+    const len = cur ? cur[1] - cur[0] : Math.min(R.grossLen(defaultLen(person), cfg.rules), r.close - r.open);
     const have = R.haveArr(entriesWithMine(), S.entry.loc, d, n);
     const pe = d === 0 ? (prevSunday() ? prevSunday()[1] : null) : S.entry.days[d - 1]?.[1] ?? null;
     const b = R.bestStart(cfg, person, r, have, d, len, pe, S.entry.days[d + 1]?.[0] ?? null);
@@ -460,7 +460,7 @@ function adminWeek() {
     <div class="field"><label for="aloc">Local</label><select id="aloc">${Object.entries(cfg.locs).map(([k, v]) => `<option value="${k}" ${k === loc ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
     <div class="card"><div class="row sb"><h2>Estado</h2>${gh ? `<span class="pill bad">faltan ${fmtH(gh)}</span>` : '<span class="pill ok">cobertura completa</span>'}</div>
       <div class="scroll"><table><thead><tr><th>Persona</th><th>Estado</th><th>Horas</th><th></th></tr></thead><tbody>
-      ${names.map((n) => { const e = all[n]; const st = statusOf(e); return `<tr><td><b>${esc(n)}</b></td><td>${pill(st, e)}</td><td class="mono">${e && e.loc === loc ? R.hoursOf(e.days) : 0}/${R.targetHours(cfg.people[n], S.week, cfg, loc)}${R.owedRest(cfg, loc, S.week, e) ? ' <span class="pill warn">descanso a compensar</span>' : ''}</td>
+      ${names.map((n) => { const e = all[n]; const st = statusOf(e); return `<tr><td><b>${esc(n)}</b></td><td>${pill(st, e)}</td><td class="mono">${e && e.loc === loc ? R.hoursOf(e.days, cfg.rules) : 0}/${R.targetHours(cfg.people[n], S.week, cfg, loc)}${R.owedRest(cfg, loc, S.week, e) ? ' <span class="pill warn">descanso a compensar</span>' : ''}</td>
         <td><button class="btn sm" data-edit="${esc(n)}">Ver / editar</button> ${st === 'confirmed' ? `<button class="btn sm" data-lock="${esc(n)}" data-to="locked">Cerrar</button>` : ''}${st === 'locked' ? `<button class="btn sm" data-lock="${esc(n)}" data-to="draft">Reabrir</button>` : ''}</td></tr>`; }).join('')}
       </tbody></table></div></div>
     ${gaps.length ? `<div class="card"><h3>Lo que falta cubrir</h3><ul style="margin:6px 0 0;padding-left:18px">${gaps.map((g) => `<li>${DAYS[g.dow]} ${fmt(g.from)}–${fmt(g.to)}: falta${g.missing > 1 ? 'n' : ''} ${g.missing}</li>`).join('')}</ul></div>` : ''}
