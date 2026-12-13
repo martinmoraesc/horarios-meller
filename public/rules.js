@@ -20,9 +20,9 @@ export function fmt(h) {
   return (H === 24 ? '00' : String(H)) + ':' + String(m).padStart(2, '0');
 }
 export const rng = (s) => fmt(s[0]) + '–' + fmt(s[1]);
-// Horario cortado: en los turnos de más de `breakAfter` horas (entrada a salida) hay un corte de `breakHours` en el que la persona no está en el local y no cuenta como trabajado.
+// Horario cortado: en los turnos de más de `breakAfter` horas (7: un turno de 7 h va corrido) (entrada a salida) hay un corte de `breakHours` en el que la persona no está en el local y no cuenta como trabajado.
 // El turno es [entra, sale] o [entra, sale, empiezaElCorte]; si no se eligió, el corte arranca a las 13 (o lo más cerca que entre).
-export const BREAK_AFTER = 6;
+export const BREAK_AFTER = 7;
 export const BREAK_HOURS = 1;
 export const breakOf = (len, R) => (len > ((R && R.breakAfter) ?? BREAK_AFTER) + 1e-9 ? ((R && R.breakHours) ?? BREAK_HOURS) : 0);
 // Horas trabajadas de un turno de `len` horas de presencia (entrada a salida).
