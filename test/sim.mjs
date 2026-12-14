@@ -21,7 +21,7 @@ run('2026-12-07','LB',['Edu','Emi','Maia']);
 run('2026-12-14','LB',['Edu','Emi','Maia','Martu','Agus','Tomi','Giani']);
 run('2027-01-04','KUL',['Isa','Meli']);
 run('2027-01-11','KUL',['Isa','Meli']);
-run('2026-12-21','KUL',['Isa','Meli']);
+run('2026-12-21','KUL',['Isa','Meli','Vicky']);
 run('2026-11-16','LB',['Edu','Emi']);
 
 // Etapa 14-25/12: viernes a domingo hasta las 22, lunes a jueves hasta las 19, libres entre lunes y miércoles.
