@@ -11,7 +11,7 @@ function validDay(t) {
 }
 export function validateCfg(c) {
   if (!c || typeof c !== 'object') throw new Error('Configuración inválida');
-  if (!c.periods?.every((p) => p.id && c.locs[p.loc] && /^\d{4}-\d\d-\d\d$/.test(p.from) && /^\d{4}-\d\d-\d\d$/.test(p.to) && p.from <= p.to && validDay(p.weekday) && validDay(p.weekend))) throw new Error('Alguna etapa tiene datos inválidos.');
+  if (!c.periods?.every((p) => p.id && c.locs[p.loc] && /^\d{4}-\d\d-\d\d$/.test(p.from) && /^\d{4}-\d\d-\d\d$/.test(p.to) && p.from <= p.to && validDay(p.weekday) && validDay(p.weekend) && validDay(p.friday) && (!p.offDays || (Array.isArray(p.offDays) && p.offDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6))))) throw new Error('Alguna etapa tiene datos inválidos.');
   for (const [n, p] of Object.entries(c.people)) {
     if (!n.trim() || !Array.isArray(p.locs) || !p.locs.every((l) => c.locs[l]) || typeof p.hours !== 'number' || p.hours < 0 || p.hours > 60) throw new Error(`Datos inválidos para ${n}.`);
   }

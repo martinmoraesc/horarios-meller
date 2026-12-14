@@ -64,7 +64,9 @@ export function periodFor(cfg, loc, iso) {
 export function dayReq(cfg, loc, iso) {
   const p = periodFor(cfg, loc, iso);
   if (!p) return null;
-  const t = dowOf(iso) >= 5 ? p.weekend : p.weekday;
+  const dw = dowOf(iso);
+  // El viernes puede tener su propio horario (p.friday); si no, usa el de entre semana.
+  const t = dw >= 5 ? p.weekend : dw === 4 && p.friday ? p.friday : p.weekday;
   if (!t) return { iso, closed: true, mn: new Array(NS).fill(0), ideal: new Array(NS).fill(0), open: 0, close: 0 };
   const mn = new Array(NS).fill(0);
   const ideal = new Array(NS).fill(0);
@@ -72,6 +74,11 @@ export function dayReq(cfg, loc, iso) {
   for (const [a, b, n] of t.ideal || []) for (let i = Math.round(a * 2); i < Math.round(b * 2); i++) ideal[i] = n;
   for (let i = 0; i < NS; i++) ideal[i] = Math.max(ideal[i], mn[i]);
   return { iso, open: t.open, close: t.close, mn, ideal, note: p.note || '' };
+}
+// Días en que se puede marcar el libre: la etapa puede traer offDays (0 = lunes ... 6 = domingo).
+export function offDayOk(cfg, loc, week, d) {
+  const p = periodFor(cfg, loc, addDays(week, d));
+  return !(p && Array.isArray(p.offDays) && !p.offDays.includes(d));
 }
 export const weekReq = (cfg, loc, week) => Array.from({ length: 7 }, (_, d) => dayReq(cfg, loc, addDays(week, d)));
 
@@ -178,7 +185,13 @@ export function personalErrors(cfg, name, entry, prevSunday, week) {
   const reqs = weekReq(cfg, entry.loc, week);
   let wk = 0;
   days.forEach((s, d) => {
-    if (!s) return;
+    if (!s) {
+      if (!nodo && av[d] && reqs[d] && !reqs[d].closed && !offDayOk(cfg, entry.loc, week, d)) {
+        const p = periodFor(cfg, entry.loc, addDays(week, d));
+        errs.push(`${DAYS[d]}: el local abre ese día. Los libres de estas semanas se marcan entre ${p.offDays.map((x) => DAYS[x].toLowerCase()).join(', ')}.`);
+      }
+      return;
+    }
     const gross = s[1] - s[0];
     const len = netLen(gross, R);
     if (s[2] != null && breakOf(gross, R) && (s[2] < s[0] + 1 - 1e-9 || s[2] + breakOf(gross, R) > s[1] - 1 + 1e-9)) errs.push(`${DAYS[d]}: el corte tiene que quedar dentro del turno.`);
@@ -241,7 +254,9 @@ export function autoFill(cfg, name, loc, week, entries, prevSunday, keepDays) {
   });
   // Un fin de semana como mínimo
   const order = pot.map((v, d) => [v, d]).sort((a, b) => b[0] - a[0]).map((x) => x[1]).filter((d) => pot[d] >= 0);
-  let chosen = order.slice(0, D);
+  // Si la etapa limita los días libres, los demás días se trabajan sí o sí.
+  const must = pot.map((v, d) => (v >= 0 && !offDayOk(cfg, loc, week, d) ? d : -1)).filter((d) => d >= 0);
+  let chosen = [...must, ...order.filter((d) => !must.includes(d))].slice(0, D);
   const wkCount = () => chosen.filter((d) => d >= 5).length;
   if (wkCount() < R.minWeekendDays) {
     const wkDays = order.filter((d) => d >= 5 && !chosen.includes(d));

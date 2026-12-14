@@ -14,12 +14,25 @@ function run(week, loc, names, order) {
   console.log(week, loc, 'gap h', R.gapHours(g), g.map(x => `${R.DS[x.dow]} ${R.fmt(x.from)}-${R.fmt(x.to)} -${x.missing}`).join(' | '));
   return entries;
 }
-const lb = ['Edu','Emi','Maia','Martu','Agus','Tomi','Nic','Giani'];
+const lb = ['Edu','Emi','Maia','Martu','Agus','Tomi','Giani'];
 run('2026-12-21','LB',lb);
 run('2026-12-21','LB',lb,[...lb].reverse());
 run('2026-12-07','LB',['Edu','Emi','Maia']);
-run('2026-12-14','LB',['Edu','Emi','Maia','Martu','Agus','Tomi','Nic','Giani']);
-run('2027-01-04','KUL',['Isa','Meli','Nic']);
+run('2026-12-14','LB',['Edu','Emi','Maia','Martu','Agus','Tomi','Giani']);
+run('2027-01-04','KUL',['Isa','Meli']);
 run('2027-01-11','KUL',['Isa','Meli']);
 run('2026-12-21','KUL',['Isa','Meli']);
 run('2026-11-16','LB',['Edu','Emi']);
+
+// Etapa 14-25/12: viernes a domingo hasta las 22, lunes a jueves hasta las 19, libres entre lunes y miércoles.
+{
+  const reqs = R.weekReq(cfg, 'LB', '2026-12-14');
+  const closes = reqs.map((r) => r.close).join(',');
+  console.log(closes === '19,19,19,19,22,22,22' ? 'ok' : 'MAL', 'cierres de la semana del 14/12:', closes);
+  const entries = run('2026-12-14', 'LB', ['Edu', 'Emi', 'Maia', 'Martu', 'Agus', 'Tomi']);
+  const libres = Object.entries(entries).map(([n, e]) => [n, e.days.map((d, i) => (d ? null : i)).filter((i) => i !== null)]);
+  console.log(libres.every(([n, l]) => l.every((i) => i <= 2)) ? 'ok' : 'MAL', 'libres:', libres.map(([n, l]) => n + ' ' + l.map((i) => R.DS[i]).join('/')).join(' | '));
+  const bad = { loc: 'LB', days: [[10, 17], [10, 17], [10, 17], null, [10, 17], [13, 20], [13, 20]], status: 'confirmed' };
+  const errs = R.personalErrors(cfg, 'Emi', bad, null, '2026-12-14');
+  console.log(errs.some((e) => e.startsWith('Jueves')) ? 'ok' : 'MAL', 'libre el jueves se rechaza:', errs.find((e) => e.startsWith('Jueves')));
+}

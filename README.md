@@ -37,7 +37,9 @@ Vos cambiás tu clave en **Equipo → Cambiar mi clave**. Si algún día la perd
 
 ## Etapas y requisitos
 
-Están cargadas las de la planilla: La Barra (noviembre, 1–11/12, 12–18/12, 19/12–17/1 hasta las 00:00) y Kul (1–14/12 hasta las 21, 15/12–15/2 hasta las 23). Se editan en el panel, pestaña **Etapas**. Después del 17/1 en La Barra no hay requisitos cargados.
+Están cargadas: La Barra (noviembre; 1–11/12; 12–13/12; **14–25/12: viernes a domingo hasta las 22, lunes a jueves hasta las 19, libres solo entre lunes y miércoles, se reformula el miércoles 23/12**; 26/12–17/1 de 10 a 00:00 sin día libre) y Kul (1–14/12 hasta las 21, 15/12–15/2 hasta las 23). Se editan en el panel, pestaña **Etapas**. Después del 17/1 en La Barra no hay requisitos cargados.
+
+Una etapa puede traer `friday` (horario propio de los viernes; si no, usa el de `weekday`) y `offDays` (días en que se puede marcar el libre, 0 = lunes ... 6 = domingo).
 
 ## Probar en tu computadora
 
