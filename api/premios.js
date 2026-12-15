@@ -9,13 +9,11 @@ const VK = 'pn:votes';
 const DEF_CATS = [
   { id: 'c1', name: 'La Naranja Mecánica', desc: 'El que más se la jugó.' },
   { id: 'c2', name: 'Naranja Invisible', desc: 'El más disimulado: ¿dónde está tu naranja?' },
-  { id: 'c3', name: 'Premio MacGyver', desc: 'La mejor improvisación de último momento.' },
   { id: 'c4', name: 'Naranja Fashion Week', desc: 'El look con más estilo.' },
-  { id: 'c5', name: 'Exprimido al Máximo', desc: 'El que se lo tomó demasiado en serio.' },
-  { id: 'c6', name: 'Media Naranja', desc: 'El mejor dúo coordinado. Escribí los dos nombres juntos, por ejemplo "Emi y Maia".' },
+  { id: 'c6', name: 'Media Naranja', desc: 'El mejor dúo o trío coordinado. Escribí los nombres juntos, por ejemplo "Emi y Maia" o "Emi, Maia y Tomi".' },
   { id: 'c7', name: 'Naranja Meller', desc: 'El look que mejor combina con unos Meller.' },
-  { id: 'c8', name: 'Naranja de Oro', desc: 'El gran premio de la noche: el mejor look naranja de todos.', gold: true },
 ];
+const CATS_V = 2; // sube cuando cambian las categorías por defecto
 const DEF_ROSTER = ['Agus', 'Ana', 'Anita', 'Edu', 'Eleo', 'Emanuel', 'Emi', 'Emma', 'Feli', 'Giani', 'Giuli', 'Isa', 'Juanma', 'Lolo', 'Maca', 'Maia', 'Maite', 'Marah', 'María', 'Martín', 'Martina', 'Martu', 'Mati', 'Meli', 'Nacho', 'Oreja', 'Paula', 'Pauli', 'Pela', 'Rodri', 'Rosita', 'Sole', 'Tomi', 'Vale', 'Valeria', 'Vicky'];
 
 export const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -23,7 +21,9 @@ const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 async function getState() {
   const s = (await getJSON(SK)) || {};
-  return { cats: s.cats || DEF_CATS, roster: s.roster || DEF_ROSTER, open: !!s.open, res: s.res || {} };
+  // Categorías guardadas de una versión anterior: se reemplazan por las nuevas (los votos por id se conservan).
+  const cats = s.cats && s.catsV === CATS_V ? s.cats : DEF_CATS;
+  return { cats, catsV: CATS_V, roster: s.roster || DEF_ROSTER, open: !!s.open, res: s.res || {} };
 }
 
 // Ranking de una categoría: puntos 3/2/1; desempata quién tiene más primeros puestos y después más menciones.
