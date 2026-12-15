@@ -254,7 +254,7 @@ function openEnvelope() {
 function reveal(name, rk) {
   const c = cat(), g = !!c.gold;
   ov.className = g ? 'g' : ''; ov.hidden = false; clearTimeout(ovT);
-  ov.innerHTML = `<div class="in"><p class="cn">${esc(c.name)}</p><p class="say">${g ? 'Y la Naranja de Oro es para…' : 'Y la naranja es para…'}</p><div class="of ${reduce ? '' : 'bounce'}">${fruit(g)}</div></div>`;
+  ov.innerHTML = `<div class="in"><p class="cn">${esc(c.name)}</p><p class="say">${g ? 'Y la ' + esc(c.name) + ' es para…' : 'Y la naranja es para…'}</p><div class="of ${reduce ? '' : 'bounce'}">${fruit(g)}</div></div>`;
   const wait = reduce ? 900 : 2800;
   if (!V.muted) drumroll(wait / 1000);
   ovT = setTimeout(async () => {
