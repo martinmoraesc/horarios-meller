@@ -61,6 +61,15 @@ const pub = (s) => ({
 export default async function handler(req, res) {
   try {
     const q = req.query || {};
+    if (req.method === 'GET' && q.voter) {
+      // El voto guardado de un celular, para mostrárselo y que lo pueda cambiar.
+      const voter = String(q.voter);
+      if (!/^[a-z0-9]{12,40}$/i.test(voter)) return json(res, 400, { error: 'Voto inválido.' });
+      let ballot = {};
+      try { ballot = JSON.parse((await cmd('HGET', VK, voter)) || '{}'); } catch {}
+      res.setHeader('cache-control', 'no-store');
+      return json(res, 200, { ballot });
+    }
     if (req.method === 'GET' && !q.admin) {
       // Lo que ven los celulares. Se cachea 2 segundos para que 40 celulares no golpeen la base.
       const s = await getState();

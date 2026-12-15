@@ -47,6 +47,7 @@
 .vote p{font-size:17px;margin:0 0 8px}
 .big.sub{font-size:clamp(34px,6vw,64px)}
 @media(max-width:520px){.steps3{grid-template-columns:minmax(0,1fr)}.steps3 div{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:8px}.steps3 b{margin:0;font-size:28px}}
+.mine{margin:0 0 6px;font-size:15px;font-weight:700;color:#bff5cf;background:#12361f;border:1px solid #2c7a47;border-radius:10px;padding:8px 12px}
 .closed{text-align:center;padding:30px 0}
 .closed .fruit{width:120px;margin:0 auto 14px}
 </style>
@@ -102,6 +103,7 @@ function build() {
   $('#cards').innerHTML = S.cats.map((c, i) => `<article class="card${c.gold ? ' g' : ''}" data-c="${esc(c.id)}">
    <h2>${i + 1}. ${esc(c.name)}</h2><p class="d">${esc(c.desc)}</p>
    <div class="won" hidden></div>
+   <p class="mine" hidden></p>
    <div class="picks">${[0, 1, 2].map((k) => `<label class="pick"><b>${k + 1}º</b><input id="p-${esc(c.id)}-${k}" list="rl" autocomplete="off" autocapitalize="words" maxlength="40" placeholder="${k === 0 ? 'Tu favorito' : 'Opcional'}" aria-label="${esc(c.name)}, puesto ${k + 1}" value="${esc((ballot[c.id] || [])[k] || '')}"></label>`).join('')}</div>
   </article>`).join('');
 }
@@ -117,7 +119,13 @@ function update() {
     wb.hidden = !w;
     if (w) wb.innerHTML = `${fruit(!!c.gold)}<div>Ganó <span>${esc(w)}</span></div>`;
     card.querySelectorAll('input').forEach((i) => { i.disabled = !S.open || !!w; });
+    const mine = card.querySelector('.mine'), picks = ballot[c.id] || [];
+    mine.hidden = !picks.length;
+    if (picks.length) mine.textContent = 'Tu voto guardado: ' + picks.map((n, k) => `${k + 1}º ${n}`).join(' · ');
   }
+  const voted = Object.keys(ballot).length > 0;
+  if (!$('#save').disabled) $('#save').textContent = voted ? 'Guardar cambios' : 'Guardar mis votos';
+  if (!dirty && voted) $('#saved').textContent = 'Ya votaste. Para cambiar tu voto, cambiá los nombres y tocá Guardar cambios. Se puede hasta que se entregue cada premio.';
   // Premios nuevos desde la última vez: avisar con papel picado.
   const wonIds = Object.keys(S.won);
   if (seen === null) { seen = wonIds; ls.set('pn-seen', seen); return; }
@@ -157,11 +165,22 @@ $('#save').addEventListener('click', async () => {
     if (!r.ok) throw new Error(j.error || 'No se pudo guardar');
     ballot = j.ballot; ls.set('pn-ballot', ballot); dirty = false;
     const n = Object.keys(ballot).length;
-    $('#saved').textContent = `Guardado: votaste en ${n} de ${S.cats.length} categorías. Podés cambiarlo hasta que se entregue cada premio.`;
-    toast('¡Votos guardados!');
+    toast(`¡Votos guardados! Votaste en ${n} de ${S.cats.length} premios.`);
   } catch (e) { toast(e.message); }
-  btn.disabled = false; btn.textContent = 'Guardar mis votos';
+  btn.disabled = false; if (S) update();
 });
+// Si este celular ya votó (aunque se haya borrado lo guardado en el navegador), recuperar el voto.
+(async () => {
+  try {
+    const r = await fetch('/api/premios?voter=' + voter, { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j.ballot && Object.keys(j.ballot).length && !dirty) {
+      ballot = j.ballot; ls.set('pn-ballot', ballot);
+      if (S) { build(); update(); }
+    }
+  } catch {}
+})();
 load();
 setInterval(() => { if (!document.hidden) load(); }, 4000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
