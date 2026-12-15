@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Premios Naranja · Votá</title>
+<meta name="theme-color" content="#0d0c0b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/premios/style.css">
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:16px;align-items:center}
+.hero p{margin:0 0 8px;font-size:17px}
+.state{display:inline-flex;align-items:center;gap:8px;font-weight:700;border-radius:999px;padding:8px 14px;margin-top:6px;background:var(--panel);border:1px solid var(--line)}
+.state i{width:10px;height:10px;border-radius:50%;background:#6b6159}
+.state.on i{background:#3ccf6e}
+.cards{display:grid;gap:14px;padding-bottom:110px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px}
+.card.g{border-color:#4a3a12;background:#17130a}
+.card h2{font-size:24px;line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;color:var(--o)}
+.card.g h2{color:var(--gold)}
+.card .d{color:var(--mut);margin:0 0 12px;font-size:15px}
+.pick{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:center;margin-top:8px}
+.pick b{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#2a241f;font-weight:900;font-size:15px}
+.pick:first-of-type b{background:var(--o);color:#140800}
+.card.g .pick:first-of-type b{background:var(--gold);color:#241800}
+.pick input{width:100%;font-size:17px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#100e0c;min-height:50px}
+.pick input:disabled{opacity:.5}
+.won{display:flex;gap:12px;align-items:center;margin-top:8px;font-weight:800;font-size:20px}
+.won .fruit{width:44px;flex:none}
+.won span{color:var(--o2)}
+.card.g .won span{color:var(--gold)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgba(13,12,11,.96);border-top:1px solid var(--line);padding-top:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.bar .inner{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar .btn{flex:1 1 220px}
+.bar small{color:var(--mut);font-size:14px;flex:1 1 160px}
+.closed{text-align:center;padding:30px 0}
+.closed .fruit{width:120px;margin:0 auto 14px}
+</style>
+</head>
+<body>
+<header class="wrap"><div class="inner"><span class="brand"><span id="logo"></span>Premios Naranja</span></div></header>
+<main class="wrap band"><div class="inner">
+ <section class="hero">
+  <div>
+   <h1 class="big">Votá</h1>
+   <p>En cada categoría escribí hasta 3 nombres: primero el que más te gustó. El 1º suma 3 puntos, el 2º 2 y el 3º 1. La app suma todo sola.</p>
+   <span class="state" id="st"><i></i><span>Cargando…</span></span>
+  </div>
+  <div id="hf"></div>
+ </section>
+ <div class="cards" id="cards" style="margin-top:22px"></div>
+</div></main>
+<div class="bar wrap" id="bar" hidden><div class="inner">
+ <small id="saved">Podés cambiar tus votos hasta que se entregue cada premio.</small>
+ <button class="btn" id="save">Guardar mis votos</button>
+</div></div>
+<canvas id="cf" hidden></canvas>
+<datalist id="rl"></datalist>
+<script type="module">
+import { esc, fruit, confetti } from '/premios/ui.js';
+const $ = (s) => document.querySelector(s);
+$('#logo').innerHTML = fruit(false);
+$('#hf').innerHTML = fruit(false, 'bounce');
+const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+let voter = ls.get('pn-voter', null);
+if (!voter) { const a = new Uint8Array(12); crypto.getRandomValues(a); voter = [...a].map((x) => x.toString(16).padStart(2, '0')).join(''); ls.set('pn-voter', voter); }
+let ballot = ls.get('pn-ballot', {});
+let seen = ls.get('pn-seen', null);
+let S = null, sig = '', dirty = false;
+
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3500); }
+
+function build() {
+  $('#rl').innerHTML = S.roster.map((n) => `<option value="${esc(n)}">`).join('');
+  $('#cards').innerHTML = S.cats.map((c, i) => `<article class="card${c.gold ? ' g' : ''}" data-c="${esc(c.id)}">
+   <h2>${i + 1}. ${esc(c.name)}</h2><p class="d">${esc(c.desc)}</p>
+   <div class="won" hidden></div>
+   <div class="picks">${[0, 1, 2].map((k) => `<label class="pick"><b>${k + 1}º</b><input id="p-${esc(c.id)}-${k}" list="rl" autocomplete="off" autocapitalize="words" maxlength="40" placeholder="${k === 0 ? 'Tu favorito' : 'Opcional'}" aria-label="${esc(c.name)}, puesto ${k + 1}" value="${esc((ballot[c.id] || [])[k] || '')}"></label>`).join('')}</div>
+  </article>`).join('');
+}
+function update() {
+  const st = $('#st');
+  st.classList.toggle('on', S.open);
+  st.lastElementChild.textContent = S.open ? 'Votación abierta' : 'La votación está cerrada';
+  $('#bar').hidden = !S.open;
+  for (const c of S.cats) {
+    const card = document.querySelector(`[data-c="${CSS.escape(c.id)}"]`); if (!card) continue;
+    const w = S.won[c.id];
+    const wb = card.querySelector('.won');
+    wb.hidden = !w;
+    if (w) wb.innerHTML = `${fruit(!!c.gold)}<div>Ganó <span>${esc(w)}</span></div>`;
+    card.querySelectorAll('input').forEach((i) => { i.disabled = !S.open || !!w; });
+  }
+  // Premios nuevos desde la última vez: avisar con papel picado.
+  const wonIds = Object.keys(S.won);
+  if (seen === null) { seen = wonIds; ls.set('pn-seen', seen); return; }
+  const fresh = S.cats.filter((c) => S.won[c.id] && !seen.includes(c.id));
+  if (fresh.length) {
+    const c = fresh[fresh.length - 1];
+    toast(`${c.gold ? 'Naranja de Oro' : 'Naranja'} para ${S.won[c.id]}: ${c.name}`);
+    confetti($('#cf'), !!c.gold, 4000);
+    seen = wonIds; ls.set('pn-seen', seen);
+  }
+}
+async function load() {
+  try {
+    const r = await fetch('/api/premios', { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    S = await r.json();
+    const s = JSON.stringify(S.cats) + S.roster.join();
+    if (s !== sig && !dirty) { sig = s; build(); }
+    update();
+  } catch { if (!S) $('#st').lastElementChild.textContent = 'Sin conexión. Probá de nuevo en un rato.'; }
+}
+function collect() {
+  const b = {};
+  for (const c of S.cats) {
+    const picks = [0, 1, 2].map((k) => ($('#p-' + CSS.escape(c.id) + '-' + k)?.value || '').trim()).filter(Boolean);
+    if (picks.length) b[c.id] = picks;
+  }
+  return b;
+}
+$('#cards').addEventListener('input', () => { dirty = true; $('#saved').textContent = 'Tenés cambios sin guardar.'; });
+$('#save').addEventListener('click', async () => {
+  if (!S) return;
+  const btn = $('#save'); btn.disabled = true; btn.textContent = 'Guardando…';
+  try {
+    const r = await fetch('/api/premios', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'vote', voter, ballot: collect() }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'No se pudo guardar');
+    ballot = j.ballot; ls.set('pn-ballot', ballot); dirty = false;
+    const n = Object.keys(ballot).length;
+    $('#saved').textContent = `Guardado: votaste en ${n} de ${S.cats.length} categorías. Podés cambiarlo hasta que se entregue cada premio.`;
+    toast('¡Votos guardados!');
+  } catch (e) { toast(e.message); }
+  btn.disabled = false; btn.textContent = 'Guardar mis votos';
+});
+load();
+setInterval(() => { if (!document.hidden) load(); }, 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
