@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Premios Naranja · Votá</title>
+<title>Premios Naranja</title>
 <meta name="theme-color" content="#0d0c0b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
@@ -34,6 +34,19 @@
 .bar .inner{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .bar .btn{flex:1 1 220px}
 .bar small{color:var(--mut);font-size:14px;flex:1 1 160px}
+.about{margin-top:22px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+.about p{font-size:17px;margin:16px 0}
+.steps3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.steps3 div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.steps3 b{display:block;font-size:34px;line-height:1;font-weight:900;color:var(--o);margin-bottom:6px}
+.steps3 .gold{border-color:#4a3a12;background:#17130a}
+.steps3 .gold b{color:var(--gold)}
+.steps3 span{font-size:14px;color:var(--mut);display:block}
+.btn.go{display:inline-flex;align-items:center;text-decoration:none}
+.vote{padding-top:26px;scroll-margin-top:70px}
+.vote p{font-size:17px;margin:0 0 8px}
+.big.sub{font-size:clamp(34px,6vw,64px)}
+@media(max-width:520px){.steps3{grid-template-columns:minmax(0,1fr)}.steps3 div{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:8px}.steps3 b{margin:0;font-size:28px}}
 .closed{text-align:center;padding:30px 0}
 .closed .fruit{width:120px;margin:0 auto 14px}
 </style>
@@ -43,13 +56,26 @@
 <main class="wrap band"><div class="inner">
  <section class="hero">
   <div>
-   <h1 class="big">Votá</h1>
-   <p>En cada categoría escribí hasta 3 nombres: primero el que más te gustó. El 1º suma 3 puntos, el 2º 2 y el 3º 1. La app suma todo sola.</p>
-   <span class="state" id="st"><i></i><span>Cargando…</span></span>
+   <h1 class="big">Premios Naranja</h1>
+   <p>En la cena de fin de año premiamos al que mejor lleve el naranja encima: ropa, accesorios, lentes o lo que se le haya ocurrido.</p>
   </div>
   <div id="hf"></div>
  </section>
- <div class="cards" id="cards" style="margin-top:22px"></div>
+ <section class="about">
+  <div class="steps3">
+   <div><b>8</b><span>categorías, de la más jugada a la más disimulada.</span></div>
+   <div><b>1</b><span>naranja de verdad de premio para cada ganador.</span></div>
+   <div class="gold"><b>Oro</b><span>La Naranja de Oro, una naranja dorada, es el gran premio de la noche.</span></div>
+  </div>
+  <p>El jurado son ustedes: cada uno vota desde el celular y los ganadores se anuncian en la cena, abriendo el sobre.</p>
+  <a class="btn go" href="#votar">Ir a votar</a>
+ </section>
+ <section id="votar" class="vote">
+  <h2 class="big sub">Votación</h2>
+  <p>En cada categoría escribí hasta 3 nombres: primero el que más te gustó. El 1º suma 3 puntos, el 2º 2 y el 3º 1. La app suma todo sola. Cuando termines, tocá <b>Guardar mis votos</b>.</p>
+  <span class="state" id="st"><i></i><span>Cargando…</span></span>
+ </section>
+ <div class="cards" id="cards" style="margin-top:18px"></div>
 </div></main>
 <div class="bar wrap" id="bar" hidden><div class="inner">
  <small id="saved">Podés cambiar tus votos hasta que se entregue cada premio.</small>
