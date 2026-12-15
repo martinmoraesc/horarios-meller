@@ -7,14 +7,14 @@ import { cmd, getJSON, setJSON } from '../lib/db.js';
 const SK = 'pn:state';
 const VK = 'pn:votes';
 const DEF_CATS = [
-  { id: 'c1', name: 'Mejores lentes naranja', desc: 'Marco, lente o espejado: el naranja que se ve primero en la cara. Categoría de la casa.' },
-  { id: 'c2', name: 'Mejor accesorio', desc: 'Aros, pulsera, cartera, gorro, cinto o reloj: el detalle naranja que hace todo el look.' },
-  { id: 'c3', name: 'Mejor calzado naranja', desc: 'Del cordón a la suela. Se juzga caminando.' },
-  { id: 'c4', name: 'Naranja más escondida', desc: 'La que hubo que buscar: medias, una uña, el forro de la campera. Para ganar hay que mostrarla.' },
-  { id: 'c5', name: 'Naranja más creativa', desc: 'Hecha a mano, improvisada o rescatada a último momento. Gana la idea, no la plata.' },
-  { id: 'c6', name: 'Look naranja total', desc: 'De pies a cabeza, sin miedo y sin pedir permiso.' },
-  { id: 'c7', name: 'Equipo más naranja', desc: 'El local o equipo que llegó más coordinado: Pocitos, Carrasco, La Barra, depósito, oficina…' },
-  { id: 'c8', name: 'Naranja de Oro', desc: 'El gran premio de la noche: el look naranja del año.', gold: true },
+  { id: 'c1', name: 'La Naranja Mecánica', desc: 'El que más se la jugó.' },
+  { id: 'c2', name: 'Naranja Invisible', desc: 'El más disimulado: ¿dónde está tu naranja?' },
+  { id: 'c3', name: 'Premio MacGyver', desc: 'La mejor improvisación de último momento.' },
+  { id: 'c4', name: 'Naranja Fashion Week', desc: 'El look con más estilo.' },
+  { id: 'c5', name: 'Exprimido al Máximo', desc: 'El que se lo tomó demasiado en serio.' },
+  { id: 'c6', name: 'Media Naranja', desc: 'El mejor dúo coordinado. Escribí los dos nombres juntos, por ejemplo "Emi y Maia".' },
+  { id: 'c7', name: 'Naranja Meller', desc: 'El look que mejor combina con unos Meller.' },
+  { id: 'c8', name: 'Naranja de Oro', desc: 'El gran premio de la noche: el mejor look naranja de todos.', gold: true },
 ];
 const DEF_ROSTER = ['Agus', 'Ana', 'Anita', 'Edu', 'Eleo', 'Emanuel', 'Emi', 'Emma', 'Feli', 'Giani', 'Giuli', 'Isa', 'Juanma', 'Lolo', 'Maca', 'Maia', 'Maite', 'Marah', 'María', 'Martín', 'Martina', 'Martu', 'Mati', 'Meli', 'Nacho', 'Oreja', 'Paula', 'Pauli', 'Pela', 'Rodri', 'Rosita', 'Sole', 'Tomi', 'Vale', 'Valeria', 'Vicky'];
 
