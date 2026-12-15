@@ -9,11 +9,10 @@ const VK = 'pn:votes';
 const DEF_CATS = [
   { id: 'c1', name: 'La Naranja Mecánica', desc: 'El que más se la jugó.' },
   { id: 'c2', name: 'Naranja Invisible', desc: 'El más disimulado: ¿dónde está tu naranja?' },
-  { id: 'c4', name: 'Naranja Fashion Week', desc: 'El look con más estilo.' },
   { id: 'c6', name: 'Media Naranja', desc: 'El mejor dúo o trío coordinado. Escribí los nombres juntos, por ejemplo "Emi y Maia" o "Emi, Maia y Tomi".' },
   { id: 'c9', name: 'Vitamina C del equipo', desc: 'El gran premio de la noche: el que le dio energía a todos este año.', gold: true },
 ];
-const CATS_V = 4; // sube cuando cambian las categorías por defecto
+const CATS_V = 5; // sube cuando cambian las categorías por defecto
 const DEF_ROSTER = ['Agus', 'Ana', 'Anita', 'Edu', 'Eleo', 'Emanuel', 'Emi', 'Emma', 'Feli', 'Giani', 'Giuli', 'Isa', 'Juanma', 'Lolo', 'Maca', 'Maia', 'Maite', 'Marah', 'María', 'Martín', 'Martina', 'Martu', 'Mati', 'Meli', 'Nacho', 'Oreja', 'Paula', 'Pauli', 'Pela', 'Rodri', 'Rosita', 'Sole', 'Tomi', 'Vale', 'Valeria', 'Vicky'];
 
 export const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
