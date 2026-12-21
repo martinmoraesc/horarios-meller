@@ -138,15 +138,22 @@ export function noDayOffWeek(cfg, loc, week) {
 }
 // Horas extra por trabajar el día libre: un turno promedio más (queda como descanso a compensar).
 export const restDayHours = (person) => Math.round((person.hours / 6) * 2) / 2;
-export function targetHours(person, week, cfg, loc) {
+// Semanas en que trabajar los 7 días es opcional (ideal): la etapa trae sevenOpt y toca algún día de la semana.
+export function sevenOptWeek(cfg, loc, week) {
+  if (!cfg || !loc) return false;
+  const sun = addDays(week, 6);
+  return cfg.periods.some((p) => p.loc === loc && p.sevenOpt && p.from <= sun && p.to >= week);
+}
+const works7 = (entry) => !!(entry && entry.days && entry.days.filter(Boolean).length === 7);
+export function targetHours(person, week, cfg, loc, entry) {
   if (person.weekHours && person.weekHours[week] != null) return person.weekHours[week];
   const n = availDays(person, week).filter(Boolean).length;
-  if (n >= 7) return person.hours + (noDayOffWeek(cfg, loc, week) ? restDayHours(person) : 0);
+  if (n >= 7) return person.hours + (noDayOffWeek(cfg, loc, week) || (sevenOptWeek(cfg, loc, week) && works7(entry)) ? restDayHours(person) : 0);
   return Math.round((person.hours * n) / 7 * 2) / 2;
 }
 // Descansos semanales trabajados (a pagar o compensar más adelante).
 export function owedRest(cfg, loc, week, entry) {
-  return noDayOffWeek(cfg, loc, week) && entry && entry.days && entry.days.filter(Boolean).length === 7 ? 1 : 0;
+  return (noDayOffWeek(cfg, loc, week) || sevenOptWeek(cfg, loc, week)) && works7(entry) ? 1 : 0;
 }
 
 export function splitHours(H, D) {
@@ -174,8 +181,8 @@ export function personalErrors(cfg, name, entry, prevSunday, week) {
   if (!entry || !entry.days) return ['Todavía no cargaste tu semana.'];
   const days = entry.days;
   const tot = hoursOf(days, R);
-  const nodo = noDayOffWeek(cfg, entry.loc, week);
-  const H = targetHours(person, week, cfg, entry.loc);
+  const nodo = noDayOffWeek(cfg, entry.loc, week) || (sevenOptWeek(cfg, entry.loc, week) && works7(entry));
+  const H = targetHours(person, week, cfg, entry.loc, entry);
   const av = availDays(person, week);
   if (Math.abs(tot - H) > 0.01) {
     errs.push(tot < H ? `Te faltan ${fmtH(H - tot)} para llegar a tus ${fmtH(H)} semanales.` : `Te pasaste ${fmtH(tot - H)} de tus ${fmtH(H)} semanales.`);
