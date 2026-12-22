@@ -29,7 +29,7 @@ export default async function handler(req, res) {
     switch (b.action) {
       case 'cfg': return json(res, 200, { teamSet: !!cfg.teamHash, cfg: publicCfg(cfg), hasPin: Object.fromEntries(Object.keys(cfg.people).map((n) => [n, !!cfg.pins[n]])) });
       case 'saveCfg': {
-        const next = { ...b.cfg, pins: cfg.pins, adminHash: cfg.adminHash, teamHash: cfg.teamHash };
+        const next = { ...b.cfg, pins: cfg.pins, adminHash: cfg.adminHash, teamHash: cfg.teamHash, viewerPins: cfg.viewerPins || {} };
         validateCfg(next);
         for (const n of Object.keys(next.pins)) if (!next.people[n]) delete next.pins[n];
         await setJSON('cfg', next);
@@ -89,6 +89,14 @@ export default async function handler(req, res) {
         return json(res, 200, { ok: true, entry });
       }
       case 'jefesLink': return json(res, 200, { key: jefesKey() });
+      case 'viewerReset': {
+        // Vuelve el PIN de Juanma o Feli a 0000; al entrar eligen uno nuevo.
+        if (!['Juanma', 'Feli'].includes(b.name)) return json(res, 400, { error: 'Usuario inválido' });
+        cfg.viewerPins = { ...(cfg.viewerPins || {}) }; delete cfg.viewerPins[b.name];
+        await setJSON('cfg', cfg);
+        await logEvent({ type: 'viewer-reset', name: b.name, by: me.name });
+        return json(res, 200, { ok: true });
+      }
       case 'log': return json(res, 200, { log: await getLog(150) });
       case 'sendMail': {
         if (!isMonday(b.week)) return json(res, 400, { error: 'Semana inválida' });
