@@ -3,6 +3,7 @@ import { authOf, getCfg, jefesKey, publicCfg, hashPin, json, body, adminHashOf, 
 import { cmd, setJSON, hgetall, hsetJSON, getLog, logEvent } from '../lib/db.js';
 import { weekSummary, weekCsv, sendMail } from '../lib/mail.js';
 import { isMonday, addDays } from '../public/rules.js';
+import { cleanDays } from './save.js';
 
 const timeRows = (rows) => Array.isArray(rows) && rows.every((r) => Array.isArray(r) && r.length === 3 && r.slice(0, 2).every((x) => typeof x === 'number') && typeof r[2] === 'number');
 function validDay(t) {
@@ -75,6 +76,17 @@ export default async function handler(req, res) {
         await hsetJSON('week:' + b.week, b.name, e);
         await logEvent({ type: b.status, name: b.name, by: me.name, week: b.week });
         return json(res, 200, { ok: true });
+      }
+      case 'importWeek': {
+        // Carga directa de horarios (por ejemplo, desde una planilla vieja), sin pasar por las reglas de cobertura.
+        if (!isMonday(b.week) || !cfg.people[b.name] || !cfg.locs[b.loc]) return json(res, 400, { error: 'Datos inválidos' });
+        const days = cleanDays(b.days);
+        const status = ['draft', 'confirmed', 'locked'].includes(b.status) ? b.status : 'confirmed';
+        const now = new Date().toISOString();
+        const entry = { loc: b.loc, days, status, forced: false, imported: true, updatedAt: now, confirmedAt: status === 'draft' ? null : now };
+        await hsetJSON('week:' + b.week, b.name, entry);
+        await logEvent({ type: 'import', name: b.name, by: me.name, week: b.week, loc: b.loc, days });
+        return json(res, 200, { ok: true, entry });
       }
       case 'jefesLink': return json(res, 200, { key: jefesKey() });
       case 'log': return json(res, 200, { log: await getLog(150) });
