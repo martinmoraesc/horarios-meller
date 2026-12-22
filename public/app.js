@@ -489,7 +489,7 @@ async function adminTeam() {
     </tbody></table></div>
     <div class="row" style="margin-top:12px"><input id="newname" type="text" placeholder="Nombre nuevo" style="max-width:220px"><button class="btn" id="addp">Agregar persona</button><button class="btn pri" id="savecfg">Guardar equipo</button></div></div>
     <div class="card"><h3>Tu clave de administrador</h3><p class="small mut" style="margin:4px 0 10px">Es la que usás para entrar al panel. Se cambia desde acá, no hace falta tocar Vercel.</p><button class="btn" id="adminpin">Cambiar mi clave</button></div>
-    <div class="card"><h3>Vista para Juanma y Feli</h3><p class="small mut" style="margin:4px 0 10px">Un link de solo lectura con los horarios del Kul y La Barra, la cobertura y las horas extra. No pide clave: pasáselo solo a ellos.</p><button class="btn" id="jefes">Copiar link</button></div>`;
+    <div class="card"><h3>Vista para Juanma y Feli</h3><p class="small mut" style="margin:4px 0 10px">Un link de solo lectura con los horarios del Kul y La Barra, la cobertura y las horas extra. No pide clave: pasáselo solo a ellos.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="jefes">Copiar link (los dos locales)</button><button class="btn" id="jefesLB" data-loc="LB">Copiar link solo La Barra</button></div></div>`;
 }
 async function adminPeriods() {
   const { cfg } = await api('/api/admin?action=cfg');
@@ -541,7 +541,7 @@ async function adminClick(ev) {
     if (el.dataset.pin) return askStaffPin(el.dataset.pin);
     if (el.dataset.reset) { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = '¿Seguro?'; return; } await api('/api/admin', { body: { action: 'resetPin', name: el.dataset.reset } }); adminCfgDraft = null; toast(`El PIN de ${el.dataset.reset} volvió a 0000.`); return render(); }
     if (el.id === 'adminpin') return changeAdminPin();
-    if (el.id === 'jefes') { const { key } = await api('/api/admin?action=jefesLink'); const url = location.origin + '/jefes/?k=' + key; try { await navigator.clipboard.writeText(url); toast('Link copiado.'); } catch { prompt('Copiá este link:', url); } return; }
+    if (el.id === 'jefes' || el.id === 'jefesLB') { const { key } = await api('/api/admin?action=jefesLink'); const url = location.origin + '/jefes/?k=' + key + (el.dataset.loc ? '&loc=' + el.dataset.loc : ''); try { await navigator.clipboard.writeText(url); toast('Link copiado.'); } catch { prompt('Copiá este link:', url); } return; }
     if (el.dataset.xw) { xWeek = addDays(xWeek, +el.dataset.xw); return render(); }
     if (el.dataset.xs) { await api('/api/extra', { body: { action: 'status', id: el.dataset.id, date: el.dataset.date, status: el.dataset.xs } }); toast(el.dataset.xs === 'aprobada' ? 'Aprobada.' : 'Rechazada.'); return render(); }
     if (el.dataset.del) { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = '¿Seguro?'; return; } delete adminCfgDraft.people[el.dataset.del]; return render(); }
