@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e8590c">
+<meta name="robots" content="noindex">
+<title>Horarios Meller · Vista general</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/style.css">
+<style>
+.wrap.wide{max-width:1180px}
+.top-in{max-width:1180px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .l{font-size:12px;color:var(--mut)}.kpi .v{font:800 26px/1.1 var(--f-d);margin-top:4px}.kpi .s{font-size:12px;color:var(--mut);margin-top:2px}
+.kpi .v.bad{color:var(--bad)}.kpi .v.ok{color:#2e9e5b}
+.loc{margin-bottom:22px}
+.loc>.row{margin-bottom:8px}
+.sched{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;min-width:860px}
+.sched th,.sched td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:center;vertical-align:middle}
+.sched th{font:600 12px var(--f-b);color:var(--mut);background:var(--card);position:sticky;top:0}
+.sched th .h{display:block;font:500 11px var(--f-m);color:var(--mut);margin-top:2px}
+.sched td.n{text-align:left;font-weight:600;white-space:nowrap}
+.sched td.n small{display:block;font:400 11px var(--f-m);color:var(--mut)}
+.sched td.t{font:500 12px var(--f-m);white-space:nowrap}
+.sched td.off{color:var(--mut);font-size:12px}
+.sched .today{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.sched tr.cov td{font:500 11px var(--f-m);border-bottom:0}
+.sched tr.cov td.okc{color:#2e9e5b}.sched tr.cov td.badc{color:var(--bad)}
+.tbl{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.gaps{margin:8px 0 0;padding-left:18px;font-size:13px}
+.legend{font-size:12px;color:var(--mut);margin-top:6px}
+table.x{width:100%;border-collapse:collapse;font-size:13px}
+table.x th,table.x td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+table.x th{font-size:12px;color:var(--mut);font-weight:600}
+.err{padding:40px 0;text-align:center}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in"><b class="logo">Horarios <span>Meller</span></b><div id="who"><span>Vista general · solo lectura</span></div></div></header>
+<main id="app" class="wrap wide"><p class="mut" style="padding:30px 0">Cargando…</p></main>
+<script type="module">
+import * as R from '/rules.js';
+const { DS, DAYS, fmt, fmtH, addDays, mondayOf } = R;
+const app = document.getElementById('app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const k = new URLSearchParams(location.search).get('k') || '';
+let week = new URLSearchParams(location.search).get('week') || null;
+
+const dd = (iso) => iso.slice(8) + '/' + iso.slice(5, 7);
+const shiftTxt = (s, rules) => {
+  const br = R.breakOf(s[1] - s[0], rules);
+  const cut = br ? R.cutOf(s, rules) : null;
+  return `${fmt(s[0])}–${fmt(s[1])}${cut != null ? `<br><span class="mut" style="font-size:10px">corte ${fmt(cut)}</span>` : ''}`;
+};
+const pill = (e) => {
+  if (!e || !e.days || !e.days.some(Boolean)) return '<span class="pill bad">sin cargar</span>';
+  if (e.status === 'confirmed') return `<span class="pill ok">confirmó${e.forced ? ' con faltantes' : ''}</span>`;
+  if (e.status === 'locked') return '<span class="pill">cerrada</span>';
+  return '<span class="pill warn">borrador</span>';
+};
+
+async function load() {
+  const q = new URLSearchParams({ k });
+  if (week) q.set('week', week);
+  const r = await fetch('/api/jefes?' + q);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'No se pudo cargar.');
+  return j;
+}
+
+function locBlock(d, loc) {
+  const { cfg, entries, week: wk, today } = d;
+  const rules = cfg.rules;
+  const reqs = R.weekReq(cfg, loc, wk);
+  const gaps = R.gapsOf(cfg, loc, wk, entries);
+  const gh = R.gapHours(gaps);
+  const people = Object.keys(cfg.people).filter((n) => cfg.people[n].locs.includes(loc) && R.targetHours(cfg.people[n], wk, cfg, loc) > 0);
+  const inLoc = (n) => entries[n] && entries[n].loc === loc ? entries[n] : null;
+  const head = reqs.map((r, i) => {
+    const iso = addDays(wk, i);
+    return `<th class="${iso === today ? 'today' : ''}">${DS[i]} ${dd(iso)}<span class="h">${!r ? 'sin datos' : r.closed ? 'cerrado' : fmt(r.open) + '–' + fmt(r.close)}</span></th>`;
+  }).join('');
+  const rows = people.map((n) => {
+    const e = inLoc(n), p = cfg.people[n];
+    const av = R.availDays(p, wk);
+    const cells = Array.from({ length: 7 }, (_, i) => {
+      const iso = addDays(wk, i), cls = iso === today ? ' today' : '';
+      if (!av[i]) return `<td class="off${cls}">—</td>`;
+      const s = e && e.days[i];
+      return s ? `<td class="t${cls}">${shiftTxt(s, rules)}</td>` : `<td class="off${cls}">${e ? 'libre' : ''}</td>`;
+    }).join('');
+    const h = e ? R.hoursOf(e.days, rules) : 0, t = R.targetHours(p, wk, cfg, loc, e);
+    const extra = R.owedRest(cfg, loc, wk, e) ? ` <span class="pill warn">+${fmtH(R.restDayHours(p))} extra</span>` : '';
+    return `<tr><td class="n">${esc(n)}<small>${fmtH(h)} / ${fmtH(t)}</small></td>${cells}<td>${pill(e)}${extra}</td></tr>`;
+  }).join('');
+  const cov = reqs.map((r, i) => {
+    const iso = addDays(wk, i), cls = iso === today ? ' today' : '';
+    if (!r || r.closed) return `<td class="${cls}"></td>`;
+    const g = R.gapHours(gaps.filter((x) => x.dow === i));
+    return g ? `<td class="badc${cls}">faltan ${fmtH(g)}</td>` : `<td class="okc${cls}">cubierto</td>`;
+  }).join('');
+  const conf = people.filter((n) => { const e = inLoc(n); return e && (e.status === 'confirmed' || e.status === 'locked'); }).length;
+  const note = [...new Set(reqs.filter(Boolean).map((r) => r.note).filter(Boolean))];
+  return `<section class="loc">
+    <div class="row sb"><h2>${esc(cfg.locs[loc].name)}</h2>
+      <div class="row"><span class="pill">${conf}/${people.length} confirmaron</span>${gh ? `<span class="pill bad">faltan ${fmtH(gh)} por cubrir</span>` : '<span class="pill ok">cobertura completa</span>'}</div></div>
+    <div class="tbl"><table class="sched"><thead><tr><th style="text-align:left">Persona<span class="h">horas / meta</span></th>${head}<th>Estado</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="9" class="mut">Nadie asignado a este local esta semana.</td></tr>`}
+      <tr class="cov"><td class="n mut">Cobertura</td>${cov}<td></td></tr></tbody></table></div>
+    ${gaps.length ? `<details style="margin-top:8px"><summary class="small">Ver los huecos (${gaps.length})</summary><ul class="gaps">${gaps.map((g) => `<li>${DAYS[g.dow]} ${fmt(g.from)}–${fmt(g.to)}: falta${g.missing > 1 ? 'n' : ''} ${g.missing}</li>`).join('')}</ul></details>` : ''}
+    ${note.length ? `<p class="legend">${note.map(esc).join(' · ')}</p>` : ''}
+  </section>`;
+}
+
+function render(d) {
+  const { cfg, entries, extras, week: wk, today } = d;
+  week = wk;
+  const locs = Object.keys(cfg.locs);
+  let gTot = 0, peopleTot = 0, conf = 0, hrs = 0;
+  for (const loc of locs) {
+    gTot += R.gapHours(R.gapsOf(cfg, loc, wk, entries));
+    for (const n of Object.keys(cfg.people).filter((n) => cfg.people[n].locs.includes(loc) && R.targetHours(cfg.people[n], wk, cfg, loc) > 0)) {
+      const home = entries[n]?.loc || cfg.people[n].locs[0];
+      if (home !== loc) continue;
+      peopleTot++;
+      const e = entries[n];
+      if (e && e.loc === loc) { hrs += R.hoursOf(e.days, cfg.rules); if (e.status === 'confirmed' || e.status === 'locked') conf++; }
+    }
+  }
+  const xh = extras.reduce((a, x) => a + x.hours, 0);
+  const xp = extras.filter((x) => x.status === 'pendiente').length;
+  const seven = Object.entries(entries).filter(([, e]) => R.owedRest(cfg, e.loc, wk, e)).map(([n]) => n);
+  app.innerHTML = `
+    <div class="weeknav"><button id="prev" aria-label="Semana anterior">‹</button><div class="t">Semana del ${dd(wk)} al ${dd(addDays(wk, 6))}</div><button id="next" aria-label="Semana siguiente">›</button></div>
+    ${wk !== mondayOf(today) ? '<p style="text-align:center;margin:-4px 0 12px"><button class="btn sm" id="hoy">Volver a esta semana</button></p>' : ''}
+    <div class="kpis">
+      <div class="kpi"><div class="l">Horarios confirmados</div><div class="v">${conf}/${peopleTot}</div><div class="s">personas, Kul y La Barra</div></div>
+      <div class="kpi"><div class="l">Horas sin cubrir</div><div class="v ${gTot ? 'bad' : 'ok'}">${gTot ? fmtH(gTot) : '0'}</div><div class="s">contra el mínimo por franja</div></div>
+      <div class="kpi"><div class="l">Horas cargadas</div><div class="v">${fmtH(hrs)}</div><div class="s">en la semana</div></div>
+      <div class="kpi"><div class="l">Horas extra registradas</div><div class="v">${fmtH(xh)}</div><div class="s">${xp ? xp + ' pendiente' + (xp > 1 ? 's' : '') + ' de aprobar' : 'todas revisadas'}${seven.length ? ` · ${seven.length} de corrido` : ''}</div></div>
+    </div>
+    ${locs.map((l) => locBlock(d, l)).join('')}
+    <section class="loc"><h2 style="margin-bottom:8px">Horas extra</h2>
+      ${extras.length || seven.length ? `<div class="tbl"><table class="x"><thead><tr><th>Día</th><th>Persona</th><th>Local</th><th>Horario</th><th>Horas</th><th>Motivo</th><th>Estado</th></tr></thead><tbody>
+        ${extras.map((x) => `<tr><td class="mono">${DS[R.dowOf(x.date)]} ${dd(x.date)}</td><td><b>${esc(x.name)}</b></td><td>${esc(cfg.locs[x.loc]?.name || x.loc)}</td><td class="mono">${fmt(x.from)}–${fmt(x.to)}</td><td class="mono">${fmtH(x.hours)}</td><td class="small">${esc(x.reason)}</td><td>${x.status === 'aprobada' ? '<span class="pill ok">aprobada</span>' : '<span class="pill warn">pendiente</span>'}</td></tr>`).join('')}
+        ${seven.map((n) => `<tr><td class="mono">semana</td><td><b>${esc(n)}</b></td><td>${esc(cfg.locs[entries[n].loc]?.name || '')}</td><td class="small">7 días de corrido</td><td class="mono">${fmtH(R.restDayHours(cfg.people[n]))}</td><td class="small">séptimo día trabajado</td><td><span class="pill warn">a pagar</span></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="mut small">No hay horas extra registradas esta semana.</p>'}
+    </section>
+    <p class="legend" style="margin-bottom:30px">Se actualiza al recargar la página. Las horas no incluyen el corte de los turnos largos. "Sin cargar" = todavía no armó su semana.</p>`;
+  document.getElementById('prev').onclick = () => go(addDays(wk, -7));
+  document.getElementById('next').onclick = () => go(addDays(wk, 7));
+  const h = document.getElementById('hoy'); if (h) h.onclick = () => go(mondayOf(today));
+}
+async function go(w) {
+  week = w;
+  if (w) { const u = new URL(location.href); u.searchParams.set('week', w); history.replaceState(null, '', u); }
+  try { render(await load()); } catch (e) { app.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+go(week);
+</script>
+</body>
+</html>

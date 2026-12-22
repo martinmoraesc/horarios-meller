@@ -35,6 +35,10 @@ Vos cambiás tu clave en **Equipo → Cambiar mi clave**. Si algún día la perd
 - Mails automáticos: jueves 12:00 (estado de la semana que viene) y domingo 20:00 (cierre de la semana, archivada). Desde el panel también podés pedirte el resumen cuando quieras.
 - **CSV para el reloj**: una fila por persona y día con entrada, salida y horas.
 
+## Vista para Juanma y Feli
+
+Link de solo lectura en `/jefes/?k=...`: horarios de la semana por local, cobertura contra el mínimo, quién confirmó y horas extra. Martín lo copia desde **Panel → Equipo → Vista para Juanma y Feli**. Para invalidar los links viejos, cambiar `jefes-v1` en `lib/auth.js`.
+
 ## Etapas y requisitos
 
 Están cargadas: La Barra (noviembre; 1–11/12; 12–13/12; 14–20/12: viernes a domingo hasta las 22, lunes a jueves hasta las 19, libres solo entre lunes y miércoles; **21–24/12: todos los días de 10 a 22, hasta nuevo aviso**; **25/12–17/1 de 10 a 00:00 sin día libre**) y Kul (1–14/12 hasta las 21, 15/12–15/2 hasta las 23). Se editan en el panel, pestaña **Etapas**. Después del 17/1 en La Barra no hay requisitos cargados.

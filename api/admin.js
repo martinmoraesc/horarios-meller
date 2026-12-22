@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { authOf, getCfg, publicCfg, hashPin, json, body, adminHashOf, validAdminPin, validStaffPin } from '../lib/auth.js';
+import { authOf, getCfg, jefesKey, publicCfg, hashPin, json, body, adminHashOf, validAdminPin, validStaffPin } from '../lib/auth.js';
 import { cmd, setJSON, hgetall, hsetJSON, getLog, logEvent } from '../lib/db.js';
 import { weekSummary, weekCsv, sendMail } from '../lib/mail.js';
 import { isMonday, addDays } from '../public/rules.js';
@@ -76,6 +76,7 @@ export default async function handler(req, res) {
         await logEvent({ type: b.status, name: b.name, by: me.name, week: b.week });
         return json(res, 200, { ok: true });
       }
+      case 'jefesLink': return json(res, 200, { key: jefesKey() });
       case 'log': return json(res, 200, { log: await getLog(150) });
       case 'sendMail': {
         if (!isMonday(b.week)) return json(res, 400, { error: 'Semana inválida' });
