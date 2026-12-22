@@ -40,7 +40,7 @@ export default async function handler(req, res) {
       if (!chk.ok && !(me.role === 'admin' && b.force)) return json(res, 422, { ok: false, errors: chk.errors, warnings: chk.warnings });
       warnings = [...(chk.errors || []), ...(chk.warnings || [])];
       entry.status = 'confirmed';
-      entry.forced = warnings.length > 0;
+      entry.forced = (chk.errors || []).length + (chk.soft || []).length > 0;
       entry.warnings = warnings;
       entry.confirmedAt = entry.updatedAt;
     }

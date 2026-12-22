@@ -307,10 +307,10 @@ export function hardDeficit(cfg, loc, week, entries) {
 // ¿Esta persona puede confirmar? Devuelve {ok, errors, suggestion, reason}
 export function checkConfirm(cfg, name, entry, entries, prevSunday, week) {
   const { hard, soft } = personalCheck(cfg, name, entry, prevSunday, week);
-  if (hard.length) return { ok: false, errors: hard, warnings: soft };
+  if (hard.length) return { ok: false, errors: hard, warnings: soft, soft };
   // La cobertura del local ya no frena a nadie: queda como aviso para Martín.
   const cur = hardDeficit(cfg, entry.loc, week, { ...entries, [name]: entry });
   const warnings = [...soft];
   if (cur > 0.01) warnings.push(`En el local quedan ${fmtH(cur)} sin cubrir esta semana.`);
-  return { ok: true, errors: [], warnings, remaining: cur };
+  return { ok: true, errors: [], warnings, soft, remaining: cur };
 }
