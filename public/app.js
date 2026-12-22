@@ -154,6 +154,38 @@ function entriesWithMine() {
 }
 const prevSunday = () => S.data.prevSunday[myName()] || null;
 
+
+/* ---------- Aviso emergente: falta gente ---------- */
+// Si en el local de la persona quedan horas con menos gente que el mínimo (de hoy en adelante), le salta un cartel.
+// Se muestra una vez por sesión mientras los huecos no cambien; después de confirmar se muestra siempre.
+function gapPopup(force) { setTimeout(() => gapPopupNow(force), 700); }
+function gapPopupNow(force) {
+  if (S.role !== 'staff' || !S.data || document.querySelector('.modal')) return;
+  const cfg = S.data.cfg, p = cfg.people[S.name]; if (!p) return;
+  const today = R.todayUY(), wk = S.week;
+  const all = entriesWithMine();
+  const rows = [];
+  for (const loc of p.locs) {
+    for (const g of R.gapsOf(cfg, loc, wk, all)) {
+      const iso = addDays(wk, g.dow);
+      if (iso < today) continue;
+      rows.push({ loc, iso, ...g });
+    }
+  }
+  const sig = wk + JSON.stringify(rows.map((g) => [g.loc, g.dow, g.from, g.to, g.missing]));
+  let seen = ''; try { seen = sessionStorage.getItem('hm-gap') || ''; } catch {}
+  if (!rows.length || (!force && seen === sig)) return;
+  try { sessionStorage.setItem('hm-gap', sig); } catch {}
+  const multi = p.locs.length > 1;
+  const top = rows.slice(0, 8);
+  const m = modal(`<h2 style="color:var(--bad)">⚠️ Falta gente en el local</h2>
+    <p class="small" style="margin:4px 0 10px">En estas horas hay menos personas que el mínimo. Si podés, cubrí alguna desde <b>Mi semana</b> (botón "Cubrir lo que falta" en el día).</p>
+    <ul style="margin:0 0 12px;padding-left:18px">${top.map((g) => `<li><b>${DAYS[g.dow]} ${+g.iso.slice(8)}/${+g.iso.slice(5, 7)}</b> · ${fmt(g.from)} a ${fmt(g.to)} · falta${g.missing > 1 ? 'n ' + g.missing : ' 1'}${multi ? ' · ' + esc(cfg.locs[g.loc].name) : ''}</li>`).join('')}</ul>
+    ${rows.length > top.length ? `<p class="small mut" style="margin:-6px 0 12px">y ${rows.length - top.length} franja${rows.length - top.length > 1 ? 's' : ''} más.</p>` : ''}
+    <div class="row" style="gap:8px"><button class="btn pri" id="gapgo" style="flex:1">Ver y cubrir</button><button class="btn" data-close="1">Ahora no</button></div>`);
+  m.querySelector('#gapgo').onclick = () => { m.remove(); S.tab = 'mine'; render(); };
+}
+
 /* ---------- Guardado ---------- */
 let saveT;
 function touch() {
@@ -176,6 +208,7 @@ async function confirm(force) {
     const r = await api('/api/save', { body: { week: S.week, name: myName(), entry: { loc: S.entry.loc, days: S.entry.days }, status: 'confirmed', force: !!force } });
     S.data.entries[myName()] = r.entry; S.entry = currentEntry(); S.dirty = false; S.errors = []; S.suggestion = null; S.canForce = false;
     toast(r.entry.forced ? 'Semana confirmada. Martín va a ver los avisos.' : 'Semana confirmada. Gracias.');
+    gapPopup(true);
   } catch (e) {
     if (e.status === 422) { S.errors = e.body.errors || []; S.suggestion = e.body.suggestion || null; S.canForce = !!e.body.canForce; }
     else toast(e.message);
@@ -589,11 +622,13 @@ async function render() {
       await renderToday();
       app.onclick = todayClick;
       startTodayRefresh();
+      gapPopup();
       return;
     }
     if (S.role === 'staff' && !S.entry) S.loc = null;
     renderEditor();
     app.onclick = editorClick; app.onchange = editorChange;
+    gapPopup();
   } catch (e) {
     if (S.token) app.innerHTML = `<div class="card"><h2>No se pudo cargar</h2><p class="mut">${esc(e.message)}</p><p style="margin-top:10px"><button class="btn" onclick="location.reload()">Reintentar</button></p></div>`;
   }
