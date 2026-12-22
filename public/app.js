@@ -175,7 +175,7 @@ async function confirm(force) {
   try {
     const r = await api('/api/save', { body: { week: S.week, name: myName(), entry: { loc: S.entry.loc, days: S.entry.days }, status: 'confirmed', force: !!force } });
     S.data.entries[myName()] = r.entry; S.entry = currentEntry(); S.dirty = false; S.errors = []; S.suggestion = null; S.canForce = false;
-    toast(r.entry.forced ? 'Confirmada. Martín va a ver que quedaron horas sin cubrir.' : 'Semana confirmada. Gracias.');
+    toast(r.entry.forced ? 'Semana confirmada. Martín va a ver los avisos.' : 'Semana confirmada. Gracias.');
   } catch (e) {
     if (e.status === 422) { S.errors = e.body.errors || []; S.suggestion = e.body.suggestion || null; S.canForce = !!e.body.canForce; }
     else toast(e.message);
@@ -248,7 +248,9 @@ function renderEditor() {
   const tot = R.hoursOf(e.days, cfg.rules), H = R.targetHours(person, S.week, cfg, e.loc, e);
   const nodo = R.noDayOffWeek(cfg, e.loc, S.week), opt7 = !nodo && R.sevenOptWeek(cfg, e.loc, S.week);
   const pct = H ? Math.min(100, (tot / H) * 100) : 0;
-  const errs = S.errors.length ? S.errors : R.personalErrors(cfg, n, e, prevSunday(), S.week);
+  const pc = R.personalCheck(cfg, n, e, prevSunday(), S.week);
+  const errs = S.errors.length ? S.errors : pc.hard;
+  const warns = pc.soft;
   const gaps = R.gapsOf(cfg, e.loc, S.week, entriesWithMine());
   const gh = R.gapHours(gaps);
   const state = e.status === 'confirmed' ? '<span class="pill ok">Confirmada</span>' : e.status === 'locked' ? '<span class="pill">Cerrada</span>' : tot ? '<span class="pill warn">Borrador</span>' : '<span class="pill">Sin cargar</span>';
@@ -262,9 +264,8 @@ function renderEditor() {
       <p class="small"><b class="mono">${fmtH(tot)}</b> de ${fmtH(H)} esta semana</p>
       ${nodo ? `<div class="alert warn"><b>Temporada alta: esta semana se trabaja de corrido.</b> Trabajás los 7 días; el séptimo día se paga como <b>horas extra</b>. Por eso tu meta tiene ${fmtH(R.restDayHours(person))} más (${fmtH(R.restDayHours(person))} extra sobre tus ${fmtH(person.hours)}).</div>` : ''}
       ${opt7 ? `<div class="alert warn"><b>Temporada (26/12 al 6/1): lo ideal es trabajar de corrido, pero es opcional.</b> Si trabajás los 7 días, tu meta es ${fmtH(person.hours + R.restDayHours(person))} y ${fmtH(R.restDayHours(person))} se pagan como horas extra. Si te tomás un día libre, tu meta es ${fmtH(person.hours)}.</div>` : ''}
-      ${showErrs ? `<div class="alert bad"><b>Para confirmar:</b><ul>${errs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-        ${S.suggestion ? '<div class="row" style="margin-top:8px"><button class="btn sm pri" data-a="applysug">Usar la combinación sugerida</button></div>' : ''}
-        ${S.canForce ? '<div class="row" style="margin-top:8px"><button class="btn sm" data-a="force">Confirmar igual y avisar a Martín</button></div>' : ''}</div>` : ''}
+      ${showErrs ? `<div class="alert bad"><b>Para confirmar, corregí esto:</b><ul>${errs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      ${tot > 0 && warns.length ? `<div class="alert warn"><b>Ojo (igual podés confirmar):</b><ul>${warns.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
       ${gh > 0 ? `<div class="alert warn"><b>Faltan ${fmtH(gh)} por cubrir esta semana.</b> Los sábados y domingos y las tardes son lo más importante. Tocá "Cubrir lo que falta" en el día que quieras.</div>` : (reqs.some((r) => r && !r.closed) ? '<div class="alert ok">Con tu horario la semana queda toda cubierta.</div>' : '<div class="alert warn">Todavía no hay requisitos cargados para esta semana.</div>')}
     </div>
     <div class="legend"><span><i style="background:var(--ok)"></i>cumple</span><span><i style="background:var(--ok2)"></i>de sobra</span><span><i style="background:var(--bad)"></i>falta gente</span><span>Raya negra: tu turno · el número es cuántos hay</span></div>

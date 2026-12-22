@@ -1,6 +1,6 @@
 import { authOf, getCfg, json, body } from '../lib/auth.js';
 import { hgetall, hsetJSON, logEvent } from '../lib/db.js';
-import { isMonday, addDays, checkConfirm, personalErrors } from '../public/rules.js';
+import { isMonday, addDays, checkConfirm } from '../public/rules.js';
 
 const okTime = (v) => typeof v === 'number' && v >= 0 && v <= 24 && Math.abs(v * 2 - Math.round(v * 2)) < 1e-9;
 export function cleanDays(days) {
@@ -33,17 +33,19 @@ export default async function handler(req, res) {
     const prevSunday = prev[name]?.days?.[6] || null;
     const entry = { loc, days, status: 'draft', forced: false, updatedAt: new Date().toISOString(), confirmedAt: old?.confirmedAt || null };
     delete entries[name];
+    let warnings = [];
     if (b.status === 'confirmed') {
       const chk = checkConfirm(cfg, name, entry, entries, prevSunday, b.week);
-      const hard = chk.errors.length && !chk.blockedByCoverage;
-      if (hard) return json(res, 422, { ok: false, errors: chk.errors });
-      if (!chk.ok && !b.force) return json(res, 422, { ok: false, errors: chk.errors, suggestion: chk.suggestion, canForce: true });
+      // Martín puede confirmar igual aunque haya algo que no cierre.
+      if (!chk.ok && !(me.role === 'admin' && b.force)) return json(res, 422, { ok: false, errors: chk.errors, warnings: chk.warnings });
+      warnings = [...(chk.errors || []), ...(chk.warnings || [])];
       entry.status = 'confirmed';
-      entry.forced = !chk.ok;
+      entry.forced = warnings.length > 0;
+      entry.warnings = warnings;
       entry.confirmedAt = entry.updatedAt;
     }
     await hsetJSON('week:' + b.week, name, entry);
     await logEvent({ type: entry.status, name, by: me.name, week: b.week, loc, days, forced: entry.forced });
-    json(res, 200, { ok: true, entry });
+    json(res, 200, { ok: true, entry, warnings });
   } catch (e) { json(res, 400, { error: e.message }); }
 }

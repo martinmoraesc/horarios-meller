@@ -174,18 +174,20 @@ function restOk(rules, prevEnd, s, e, nextStart) {
 }
 
 // Errores de reglas personales (bloquean "confirmar").
-export function personalErrors(cfg, name, entry, prevSunday, week) {
+// Reglas: "hard" frena la confirmación; "soft" son avisos (se confirma igual y Martín los ve).
+export function personalErrors(cfg, name, entry, prevSunday, week) { return personalCheck(cfg, name, entry, prevSunday, week).hard; }
+export function personalCheck(cfg, name, entry, prevSunday, week) {
   const person = cfg.people[name];
   const R = cfg.rules;
-  const errs = [];
-  if (!entry || !entry.days) return ['Todavía no cargaste tu semana.'];
+  const errs = [], soft = [];
+  if (!entry || !entry.days) return { hard: ['Todavía no cargaste tu semana.'], soft: [] };
   const days = entry.days;
   const tot = hoursOf(days, R);
   const nodo = noDayOffWeek(cfg, entry.loc, week) || (sevenOptWeek(cfg, entry.loc, week) && works7(entry));
   const H = targetHours(person, week, cfg, entry.loc, entry);
   const av = availDays(person, week);
   if (Math.abs(tot - H) > 0.01) {
-    errs.push(tot < H ? `Te faltan ${fmtH(H - tot)} para llegar a tus ${fmtH(H)} semanales.` : `Te pasaste ${fmtH(tot - H)} de tus ${fmtH(H)} semanales.`);
+    soft.push(tot < H ? `Te faltan ${fmtH(H - tot)} para llegar a tus ${fmtH(H)} semanales.` : `Te pasaste ${fmtH(tot - H)} de tus ${fmtH(H)} semanales.`);
   }
   const worked = days.filter(Boolean).length;
   if (!nodo && (worked > R.maxDays || (worked === 7 && av.every(Boolean)))) errs.push('Tenés que tener al menos un día libre.');
@@ -195,7 +197,7 @@ export function personalErrors(cfg, name, entry, prevSunday, week) {
     if (!s) {
       if (!nodo && av[d] && reqs[d] && !reqs[d].closed && !offDayOk(cfg, entry.loc, week, d)) {
         const p = periodFor(cfg, entry.loc, addDays(week, d));
-        errs.push(`${DAYS[d]}: el local abre ese día. Los libres de estas semanas se marcan entre ${p.offDays.map((x) => DAYS[x].toLowerCase()).join(', ')}.`);
+        soft.push(`${DAYS[d]}: los libres de estas semanas van entre ${p.offDays.map((x) => DAYS[x].toLowerCase()).join(', ')}.`);
       }
       return;
     }
@@ -206,7 +208,7 @@ export function personalErrors(cfg, name, entry, prevSunday, week) {
     if (d >= 5) wk++;
     if (!av[d]) errs.push(`${DAYS[d]}: todavía no estás en el equipo ese día.`);
     if (len > R.maxDay + 1e-9) errs.push(`${DAYS[d]}: el turno no puede pasar de ${fmtH(R.maxDay)}${breakOf(R.maxDay + 1, R) ? ` (sin contar ${fmtH(breakOf(R.maxDay + 1, R))} de corte)` : ''}.`);
-    if (len < R.minShift - 1e-9) errs.push(`${DAYS[d]}: el turno mínimo es de ${fmtH(R.minShift)}.`);
+    if (len < R.minShift - 1e-9) soft.push(`${DAYS[d]}: turno de menos de ${fmtH(R.minShift)}.`);
     if (r && r.closed) errs.push(`${DAYS[d]}: el local está cerrado.`);
     else if (r && (s[0] < r.open - 1e-9 || s[1] > r.close + 1e-9)) errs.push(`${DAYS[d]}: el local abre de ${fmt(r.open)} a ${fmt(r.close)}.`);
     const me = maxEndOn(person, addDays(week, d));
@@ -215,8 +217,8 @@ export function personalErrors(cfg, name, entry, prevSunday, week) {
     if (prev && 24 - prev[1] + s[0] < R.minRest - 1e-9) errs.push(`${DAYS[d]}: tenés que descansar ${R.minRest} h desde que terminás el día anterior (${fmt(prev[1])}).`);
   });
   const anyWeekendOpen = reqs.slice(5).some((r, i) => r && !r.closed && av[5 + i]);
-  if (anyWeekendOpen && wk < R.minWeekendDays) errs.push('Los fines de semana se necesita a todo el equipo: tenés que trabajar al menos un sábado o domingo.');
-  return errs;
+  if (anyWeekendOpen && wk < R.minWeekendDays) soft.push('No trabajás ningún sábado ni domingo.');
+  return { hard: errs, soft };
 }
 export function fmtH(h) {
   const H = Math.floor(h + 1e-9);
@@ -304,24 +306,11 @@ export function hardDeficit(cfg, loc, week, entries) {
 
 // ¿Esta persona puede confirmar? Devuelve {ok, errors, suggestion, reason}
 export function checkConfirm(cfg, name, entry, entries, prevSunday, week) {
-  const errors = personalErrors(cfg, name, entry, prevSunday, week);
-  if (errors.length) return { ok: false, errors };
-  const loc = entry.loc;
-  const withMe = { ...entries, [name]: entry };
-  const cur = hardDeficit(cfg, loc, week, withMe);
-  const sugDays = autoFill(cfg, name, loc, week, entries, prevSunday);
-  const sug = { ...entry, days: sugDays };
-  const best = hardDeficit(cfg, loc, week, { ...entries, [name]: sug });
-  // Horas que todavía pueden aportar las personas que no cargaron nada
-  const pending = Object.keys(cfg.people).filter((n) => n !== name && cfg.people[n].locs.includes(loc) && targetHours(cfg.people[n], week, cfg, loc) > 0 && !(entries[n] && entries[n].days && entries[n].days.some(Boolean)));
-  const capacity = pending.reduce((a, n) => a + targetHours(cfg.people[n], week, cfg, loc), 0);
-  if (cur > best + 0.01 && cur > capacity + 0.01) {
-    return {
-      ok: false,
-      errors: [`Con este horario quedarían ${fmtH(cur)} sin cubrir y el resto del equipo no llega a completarlos. Hay una combinación tuya que deja ${fmtH(best)} sin cubrir.`],
-      suggestion: sugDays,
-      blockedByCoverage: true,
-    };
-  }
-  return { ok: true, errors: [], remaining: cur };
+  const { hard, soft } = personalCheck(cfg, name, entry, prevSunday, week);
+  if (hard.length) return { ok: false, errors: hard, warnings: soft };
+  // La cobertura del local ya no frena a nadie: queda como aviso para Martín.
+  const cur = hardDeficit(cfg, entry.loc, week, { ...entries, [name]: entry });
+  const warnings = [...soft];
+  if (cur > 0.01) warnings.push(`En el local quedan ${fmtH(cur)} sin cubrir esta semana.`);
+  return { ok: true, errors: [], warnings, remaining: cur };
 }

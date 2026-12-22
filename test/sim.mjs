@@ -33,6 +33,6 @@ run('2026-11-16','LB',['Edu','Emi']);
   const libres = Object.entries(entries).map(([n, e]) => [n, e.days.map((d, i) => (d ? null : i)).filter((i) => i !== null)]);
   console.log(libres.every(([n, l]) => l.every((i) => i <= 2)) ? 'ok' : 'MAL', 'libres:', libres.map(([n, l]) => n + ' ' + l.map((i) => R.DS[i]).join('/')).join(' | '));
   const bad = { loc: 'LB', days: [[10, 17], [10, 17], [10, 17], null, [10, 17], [13, 20], [13, 20]], status: 'confirmed' };
-  const errs = R.personalErrors(cfg, 'Emi', bad, null, '2026-12-14');
-  console.log(errs.some((e) => e.startsWith('Jueves')) ? 'ok' : 'MAL', 'libre el jueves se rechaza:', errs.find((e) => e.startsWith('Jueves')));
+  const pc = R.personalCheck(cfg, 'Emi', bad, null, '2026-12-14');
+  console.log(pc.soft.some((e) => e.startsWith('Jueves')) && !pc.hard.some((e) => e.startsWith('Jueves')) ? 'ok' : 'MAL', 'libre el jueves queda como aviso (no frena):', pc.soft.find((e) => e.startsWith('Jueves')));
 }
