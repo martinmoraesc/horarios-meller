@@ -218,7 +218,8 @@ export function personalCheck(cfg, name, entry, prevSunday, week) {
   });
   const anyWeekendOpen = reqs.slice(5).some((r, i) => r && !r.closed && av[5 + i]);
   if (anyWeekendOpen && wk < R.minWeekendDays) soft.push('No trabajás ningún sábado ni domingo.');
-  return { hard: errs, soft };
+  // Sin trabas: todo queda como aviso para que cada uno anote su semana tal cual la hace (Martín ve los avisos).
+  return { hard: [], soft: [...errs, ...soft] };
 }
 export function fmtH(h) {
   const H = Math.floor(h + 1e-9);

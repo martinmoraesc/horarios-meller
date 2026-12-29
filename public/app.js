@@ -263,8 +263,8 @@ function dayCard(d, reqs, cfg, person) {
     ${!av ? '<p class="small mut" style="margin-top:6px">Todavía no estás en el equipo este día.</p>' :
     `<div class="tog" role="group"><button data-a="off" aria-pressed="${!s}">Libre</button><button data-a="on" aria-pressed="${!!s}">Trabajo</button></div>
     ${s && req && !req.closed ? `<div class="times">
-      <label>Entra<select data-a="in">${timeOptions(req.open, req.close - 0.5, s[0])}</select></label>
-      <label>Sale<select data-a="out">${timeOptions(s[0] + 0.5, req.close, s[1])}</select></label>
+      <label>Entra<select data-a="in">${timeOptions(Math.min(req.open, 8), 23.5, s[0])}</select></label>
+      <label>Sale<select data-a="out">${timeOptions(s[0] + 0.5, 24, s[1])}</select></label>
       ${R.breakOf(s[1] - s[0], S.data.cfg.rules) ? `<label>Corte de ${fmtH(R.breakOf(s[1] - s[0], S.data.cfg.rules))}<select data-a="cut">${timeOptions(s[0] + 1, s[1] - R.breakOf(s[1] - s[0], S.data.cfg.rules) - 1, R.cutOf(s, S.data.cfg.rules))}</select></label>` : ''}
       <div class="h">${fmtH(R.netLen(s[1] - s[0], S.data.cfg.rules))}${R.breakOf(s[1] - s[0], S.data.cfg.rules) ? `<small> · ${fmtH(s[1] - s[0])} con corte de ${fmt(R.cutOf(s, S.data.cfg.rules))} a ${fmt(R.cutOf(s, S.data.cfg.rules) + R.breakOf(s[1] - s[0], S.data.cfg.rules))}</small>` : ''}</div></div>` : ''}`}
     ${strip(req, have, d, s)}
@@ -364,7 +364,7 @@ function editorChange(ev) {
   const a = el.dataset.a; if (!a) return;
   const d = +el.closest('[data-d]').dataset.d;
   const s = S.entry.days[d]; const v = +el.value;
-  if (a === 'in') { const len = Math.min(s[1] - s[0], 99); const reqs = R.weekReq(S.data.cfg, S.entry.loc, S.week); let e = v + len; if (e > reqs[d].close) e = reqs[d].close; if (e <= v) e = v + 0.5; setShift(d, withCut(d, [v, e], R.haveArr(entriesWithMine(), S.entry.loc, d, myName(), S.data.cfg.rules))); }
+  if (a === 'in') { const len = Math.min(s[1] - s[0], 99); const reqs = R.weekReq(S.data.cfg, S.entry.loc, S.week); let e = v + len; if (e > 24) e = 24; if (e <= v) e = v + 0.5; setShift(d, withCut(d, [v, e], R.haveArr(entriesWithMine(), S.entry.loc, d, myName(), S.data.cfg.rules))); }
   if (a === 'out') setShift(d, withCut(d, [s[0], v], R.haveArr(entriesWithMine(), S.entry.loc, d, myName(), S.data.cfg.rules)));
   if (a === 'cut') setShift(d, [s[0], s[1], v]);
 }

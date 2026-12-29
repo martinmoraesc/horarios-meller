@@ -36,3 +36,9 @@ run('2026-11-16','LB',['Edu','Emi']);
   const pc = R.personalCheck(cfg, 'Emi', bad, null, '2026-12-14');
   console.log(pc.soft.some((e) => e.startsWith('Jueves')) && !pc.hard.some((e) => e.startsWith('Jueves')) ? 'ok' : 'MAL', 'libre el jueves queda como aviso (no frena):', pc.soft.find((e) => e.startsWith('Jueves')));
 }
+
+{
+  const e = { loc: 'LB', days: [[10, 18], null, [10, 12], [10, 18], [9, 19], [16, 24], null], status: 'confirmed' };
+  const c = R.checkConfirm(cfg, 'Maia', e, {}, [16, 24], '2026-12-28');
+  console.log(c.ok && c.errors.length === 0 ? 'ok' : 'MAL', 'sin trabas: dos libres, medio día y turno largo confirman igual; avisos:', c.soft.length);
+}
